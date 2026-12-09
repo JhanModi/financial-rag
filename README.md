@@ -87,7 +87,7 @@ src/filings_rag/
   schema.py          Filing, Chunk, Answer, EvalQuestion
   ingest/            download.py (EDGAR), parse.py (HTML to text, sections), build.py (glue)
   chunking.py        three chunkers: fixed windows, sentences, sections
-  indexing.py        TODO: embed chunks, store in Qdrant
+  indexing.py        embed chunks (bge-small), store in Qdrant (local, data/index/)
   retrieval.py       TODO: find relevant chunks
   generation.py      TODO: prompt, cited answer, refusal
   llm.py             Claude API wrapper (structured output, tokens, latency)
@@ -103,9 +103,9 @@ tests/               metrics, dataset, download, parse, runner
 ## Build order
 
 **Week 1: baseline, end to end.**
-1. Parsing and chunking are done. For the baseline run, set `parser = "basic"` and
+1. Parsing, chunking and indexing are done. For the baseline run, set `parser = "basic"` and
    `chunker = "fixed"` in `config.py`, so later runs can show what each upgrade bought.
-2. `indexing.py` and `retrieval.py`: embed, store, search.
+2. `retrieval.py`: search.
 3. `generation.py`: prompt, citations, refusal.
 4. `filings-rag ask` until answers look sane. Read `data/processed/` to see what parsing produced.
 5. Write about 60 questions in `data/eval/questions.jsonl`, then run `eval --name baseline`.

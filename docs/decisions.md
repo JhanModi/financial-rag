@@ -91,8 +91,9 @@ words, or change the decision and say why.
 - **Evidence:** an estimated token count over all chunks. At 2000 characters, about 20% of
   chunks went over 512. At 1500, about 1.2% did. At 1200, none did, but that meant 35% more
   chunks.
-- **Choice:** 1500 characters with 200 of overlap. The estimate should be confirmed with the
-  real tokenizer once the indexer is built.
+- **Choice:** 1500 characters with 200 of overlap.
+- **Confirmed** with bge-small's own tokenizer: a median of 270 tokens per chunk and a p95 of
+  436. 23 of 3,211 chunks (0.7%) exceed 512, and truncation drops 0.08% of all tokens.
 
 ### Chunking: whole sentences and table rows, with the overlap in whole sentences (2026-12-08)
 - **Problem:** fixed character windows ended mid-line in 99% of chunks: mid-sentence, or in
@@ -114,6 +115,25 @@ words, or change the decision and say why.
   match, which real quotes don't do.
 - **Measure it:** `fixed`, `sentences` and `sections` are all selectable in `config.py`, so
   each one gets its own eval run.
+
+### Index: rebuilt from scratch on every build, and the result is checked (2026-12-09)
+- **Problem:** a test caught rebuilds keeping old points. Rebuilding with 10 chunks after 300
+  still left 300. On Windows, Qdrant's local mode reports `delete_collection` as done, but
+  can't delete the collection's open database file, so the old points reappear when the
+  collection is re-created. Every experiment would have mixed in chunks from the last one.
+- **Choice:** delete the whole `data/index/` folder before opening Qdrant. After indexing,
+  check that the stored point count equals the chunk count, and fail loudly if it doesn't.
+  Each build also writes `data/index/build.json` with the parser, chunker, chunk size,
+  overlap and embedding model it used.
+
+### Embedding batch size: 1 (2026-12-09)
+- **Problem:** the first full build took 9.4 minutes, about 6 chunks per second.
+- **Evidence:** on 128 chunks, measured on a Ryzen 9 5900HX: batch 1 did 25 chunks/s, batch
+  2 did 19, batch 4 did 13, batch 16 did 8, and fastembed's default of 256 about 2. Worker
+  processes (`parallel=4` or `8`) were slower too. fastembed pads every text in a batch to
+  the longest one, and on a CPU that wasted work outweighs what batching saves.
+- **Choice:** batch size 1. A full build now takes 2.5 minutes. On a GPU, batching would
+  likely win, so measure again if the hardware changes.
 
 ### Answers: Claude with structured outputs
 - **Choice:** a JSON schema guarantees the answer, citation numbers and refusal flag come back
