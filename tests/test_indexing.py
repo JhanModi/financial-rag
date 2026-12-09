@@ -1,28 +1,9 @@
 import uuid
-import zlib
 
-import numpy as np
 import pytest
 
-from filings_rag.config import get_settings
 from filings_rag.indexing import UPSERT_BATCH, build_index, build_info, open_index, point_id
 from filings_rag.schema import Chunk
-
-
-class FakeEmbedder:
-    """Deterministic random vectors, so the tests need no model download."""
-
-    embedding_size = 8
-
-    def vector(self, text: str) -> np.ndarray:
-        return np.random.default_rng(zlib.crc32(text.encode())).normal(size=self.embedding_size)
-
-    def passage_embed(self, texts, **kwargs):
-        return (self.vector(text) for text in texts)
-
-    def query_embed(self, query, **kwargs):
-        return iter([self.vector(query)])
-
 
 CHUNKS = [
     Chunk(
@@ -30,11 +11,6 @@ CHUNKS = [
     )
     for i in range(UPSERT_BATCH + 44)  # more than one upsert batch
 ]
-
-
-@pytest.fixture
-def settings(tmp_path):
-    return get_settings(root=tmp_path)
 
 
 def count(settings) -> int:
@@ -45,8 +21,8 @@ def count(settings) -> int:
         client.close()
 
 
-def test_every_chunk_is_stored_with_its_text_and_metadata(settings):
-    build_index(CHUNKS, settings, FakeEmbedder())
+def test_every_chunk_is_stored_with_its_text_and_metadata(settings, embedder):
+    build_index(CHUNKS, settings, embedder)
     assert count(settings) == len(CHUNKS)
     client = open_index(settings)
     try:
@@ -56,14 +32,13 @@ def test_every_chunk_is_stored_with_its_text_and_metadata(settings):
     assert Chunk.from_dict(record.payload) == CHUNKS[5]
 
 
-def test_rebuilding_replaces_the_old_index(settings):
-    build_index(CHUNKS, settings, FakeEmbedder())
-    build_index(CHUNKS[:10], settings, FakeEmbedder())
+def test_rebuilding_replaces_the_old_index(settings, embedder):
+    build_index(CHUNKS, settings, embedder)
+    build_index(CHUNKS[:10], settings, embedder)
     assert count(settings) == 10  # nothing left over from the first build
 
 
-def test_a_chunks_own_vector_finds_that_chunk_first(settings):
-    embedder = FakeEmbedder()
+def test_a_chunks_own_vector_finds_that_chunk_first(settings, embedder):
     build_index(CHUNKS, settings, embedder)
     client = open_index(settings)
     try:
@@ -76,9 +51,9 @@ def test_a_chunks_own_vector_finds_that_chunk_first(settings):
     assert hits[0].score == pytest.approx(1.0)  # cosine similarity with itself
 
 
-def test_the_index_records_what_it_was_built_with(settings):
+def test_the_index_records_what_it_was_built_with(settings, embedder):
     assert build_info(settings) is None
-    build_index(CHUNKS, settings, FakeEmbedder())
+    build_index(CHUNKS, settings, embedder)
     info = build_info(settings)
     assert info["chunks"] == len(CHUNKS)
     assert info["chunker"] == settings.chunker
@@ -91,6 +66,6 @@ def test_point_ids_are_stable_uuids():
     uuid.UUID(point_id("NVDA_2025_00042"))  # raises if it isn't a valid UUID
 
 
-def test_no_chunks_is_an_error(settings):
+def test_no_chunks_is_an_error(settings, embedder):
     with pytest.raises(ValueError, match="No chunks"):
-        build_index([], settings, FakeEmbedder())
+        build_index([], settings, embedder)

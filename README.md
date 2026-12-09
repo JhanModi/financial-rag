@@ -70,6 +70,7 @@ run `ant auth login` (or set `ANTHROPIC_API_KEY` in `.env`).
 ```powershell
 uv run filings-rag download       # 10-Ks for AAPL, MSFT, NVDA, AMZN, GOOGL, FY2024-2025
 uv run filings-rag build-index    # parse, chunk, embed, store
+uv run filings-rag search "What was Microsoft's total revenue in fiscal 2025?"  # retrieval only
 uv run filings-rag ask "What were NVIDIA's main risk factors in fiscal 2025?"
 uv run filings-rag eval --name baseline --notes "basic parser, fixed 1500-char chunks, dense only"
 uv run filings-rag report         # markdown table of every eval run
@@ -88,7 +89,7 @@ src/filings_rag/
   ingest/            download.py (EDGAR), parse.py (HTML to text, sections), build.py (glue)
   chunking.py        three chunkers: fixed windows, sentences, sections
   indexing.py        embed chunks (bge-small), store in Qdrant (local, data/index/)
-  retrieval.py       TODO: find relevant chunks
+  retrieval.py       dense search: embed the question, closest chunks from Qdrant
   generation.py      TODO: prompt, cited answer, refusal
   llm.py             Claude API wrapper (structured output, tokens, latency)
   pipeline.py        retrieve, then generate
@@ -97,22 +98,25 @@ src/filings_rag/
 data/eval/           your eval set (format in data/eval/README.md)
 results/             experiments.csv plus one JSON file per run
 docs/decisions.md    why each design choice was made
-tests/               metrics, dataset, download, parse, runner
+tests/               parse, chunking, indexing, retrieval, metrics, dataset, download, runner
 ```
 
 ## Build order
 
 **Week 1: baseline, end to end.**
-1. Parsing, chunking and indexing are done. For the baseline run, set `parser = "basic"` and
-   `chunker = "fixed"` in `config.py`, so later runs can show what each upgrade bought.
-2. `retrieval.py`: search.
+1. Parsing, chunking, indexing and retrieval are done. For the baseline run, set
+   `parser = "basic"` and `chunker = "fixed"` in `config.py` and run `build-index`, so later
+   runs can show what each upgrade bought.
+2. `filings-rag search` shows what retrieval finds for a question, with no Claude call.
 3. `generation.py`: prompt, citations, refusal.
 4. `filings-rag ask` until answers look sane. Read `data/processed/` to see what parsing produced.
 5. Write about 60 questions in `data/eval/questions.jsonl`, then run `eval --name baseline`.
 
 **Week 2: improve, one change per eval run.** The structured parser (`parser`), sentence
-and section chunking (`chunker`), chunk size, hybrid search, reranking, metadata filters, splitting comparison questions into sub-queries, and an answer judge (`judge.py`). After each run, tag the wrong answers'
-`failure_type` in its run file and add an entry to `docs/decisions.md`.
+and section chunking (`chunker`), chunk size, hybrid search, reranking, metadata filters,
+the BGE query instruction, splitting comparison questions into sub-queries, and an answer
+judge (`judge.py`). After each run, tag the wrong answers' `failure_type` in its run file
+and add an entry to `docs/decisions.md`.
 
 **Week 3: ship.** Add a UI (Streamlit or FastAPI), deploy it with rate limiting and a spend cap,
 score the holdout once, and fill in this README.

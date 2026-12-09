@@ -135,6 +135,23 @@ words, or change the decision and say why.
 - **Choice:** batch size 1. A full build now takes 2.5 minutes. On a GPU, batching would
   likely win, so measure again if the hardware changes.
 
+### Retrieval: refuse to search an index built with other settings (2026-12-09)
+- **Problem:** change `chunk_size` in `config.py`, forget to rebuild, and every eval run
+  credits its scores to a chunk size the index doesn't have. With a different embedding
+  model it's worse: the question's vector and the chunks' vectors come from different
+  spaces, so every score is noise, yet the search still returns five results.
+- **Choice:** `Retriever` compares `data/index/build.json` with `config.py` before loading the
+  model, and stops with the settings that differ and the fix (`filings-rag build-index`).
+  A crashed build leaves no `build.json`, so it counts as no index.
+
+### Retrieval: no BGE query instruction, for now (2026-12-09)
+- **Options:** BGE's model card suggests starting short queries with "Represent this sentence
+  for searching relevant passages: ". fastembed's `query_embed` doesn't add it.
+- **Evidence:** on 6 questions with known answers, the answer's rank was the same on 4 of
+  them (all rank 1), 78 vs 72 on one and 12 vs 13 on another. That's no real difference,
+  and six questions is far too few to settle it.
+- **Choice:** leave it out. It's a one-line eval run once the eval set exists.
+
 ### Answers: Claude with structured outputs
 - **Choice:** a JSON schema guarantees the answer, citation numbers and refusal flag come back
   parseable, so refusals don't depend on matching phrases like "I couldn't find".
