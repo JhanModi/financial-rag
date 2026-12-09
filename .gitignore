@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+
+# Generated data (rebuild with `filings-rag download` and `filings-rag build-index`)
+data/raw/
+data/processed/
+data/index/

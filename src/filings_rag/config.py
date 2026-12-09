@@ -1,0 +1,93 @@
+"""Project settings.
+
+Every experiment knob lives here, so each eval run can record exactly what it ran with.
+Model names can be overridden from .env; change the rest here (or pass CLI flags) as you experiment.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(os.environ.get("FILINGS_RAG_ROOT", Path(__file__).resolve().parents[2]))
+load_dotenv(PROJECT_ROOT / ".env")
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name) or default
+
+
+@dataclass(frozen=True)
+class Settings:
+    # Corpus. fiscal_year is the calendar year the fiscal period ends in (NVIDIA's FY2025 ended
+    # in January 2025). Amazon and Alphabet file their FY2026 10-Ks in early 2027, so 2024-2025
+    # is the latest pair all five companies have.
+    tickers: tuple[str, ...] = ("AAPL", "MSFT", "NVDA", "AMZN", "GOOGL")
+    years: tuple[int, ...] = (2024, 2025)
+
+    # Parsing: "structured" (tables row by row with column labels, page headers and footers
+    # removed) or "basic" (the first version, kept so you can measure the difference).
+    parser: str = "structured"
+
+    # Chunking and retrieval: the baseline values you'll experiment with.
+    # chunker: "fixed" (plain character windows), "sentences" (never cuts a sentence or table
+    # row) or "sections" (the same, never crossing a 10-K Item, with chunk.section set).
+    chunker: str = "sections"
+    # Characters. bge-small reads at most 512 tokens and silently drops the rest. Numbers cost
+    # extra tokens, so 2000-character chunks overflowed about 1 time in 5; at 1500 it's ~1%.
+    chunk_size: int = 1500
+    chunk_overlap: int = 200
+    top_k: int = 5
+    collection_name: str = "filings"
+
+    # Models
+    embedding_model: str = field(
+        default_factory=lambda: _env("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
+    )
+    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "claude-opus-5-5"))
+    llm_effort: str = field(default_factory=lambda: _env("LLM_EFFORT", "medium"))
+
+    # Evaluation
+    holdout_fraction: float = 0.3
+
+    # Not recorded with eval runs
+    root: Path = PROJECT_ROOT
+    sec_user_agent: str = field(
+        default_factory=lambda: os.environ.get("SEC_USER_AGENT", ""), repr=False
+    )
+
+    @property
+    def raw_dir(self) -> Path:
+        return self.root / "data" / "raw"
+
+    @property
+    def processed_dir(self) -> Path:
+        return self.root / "data" / "processed"
+
+    @property
+    def chunks_path(self) -> Path:
+        return self.processed_dir / "chunks.jsonl"
+
+    @property
+    def index_dir(self) -> Path:
+        return self.root / "data" / "index"
+
+    @property
+    def eval_path(self) -> Path:
+        return self.root / "data" / "eval" / "questions.jsonl"
+
+    @property
+    def results_dir(self) -> Path:
+        return self.root / "results"
+
+    def snapshot(self) -> dict:
+        """The settings that affect results. Saved with every eval run."""
+        skip = {"root", "sec_user_agent"}
+        return {key: value for key, value in asdict(self).items() if key not in skip}
+
+
+def get_settings(**overrides) -> Settings:
+    return Settings(**overrides)
