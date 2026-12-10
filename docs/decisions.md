@@ -152,6 +152,39 @@ words, or change the decision and say why.
   and six questions is far too few to settle it.
 - **Choice:** leave it out. It's a one-line eval run once the eval set exists.
 
-### Answers: Claude with structured outputs
-- **Choice:** a JSON schema guarantees the answer, citation numbers and refusal flag come back
-  parseable, so refusals don't depend on matching phrases like "I couldn't find".
+### Answers: a free local model through Ollama, with Claude as an option (2026-12-09)
+- **Problem:** the paid Claude API isn't an option for this project, and free hosted tiers
+  change their limits often (reported Gemini Flash limits ranged from 1,500 down to 20
+  requests a day), which is too few for a 60-question eval run more than once a day.
+- **Choice:** Ollama on the laptop GPU (RTX 3060, 6 GB). Free, offline, no account, no rate
+  limits. `llm_provider` switches to Claude without touching the pipeline, since both clients
+  return JSON matching the same schema (Ollama constrains decoding to it, Claude uses
+  structured outputs). Refusals never depend on matching phrases like "I couldn't find".
+- **Evidence (4 test questions, real prompts of 2,400-3,600 tokens):**
+  - `qwen3.5:4b`, thinking off: about 2.3 s per answer, 100% on the GPU. Right on Amazon
+    employees and Microsoft revenue, and refused Apple R&D (retrieval missed it; the model
+    didn't borrow NVIDIA's R&D from excerpts 4-5) and Tesla (not in the corpus).
+  - The same model with thinking on: 50-74 s per answer, 3,600-4,100 output tokens, and the
+    Tesla answer ran out of tokens before giving any JSON.
+  - `qwen3:8b`: answers as good, but 6.6 GB doesn't fit the GPU (63% GPU, 37% CPU), so
+    7.3 s per answer and 70 s to load. A Week 2 eval run, not the default.
+- **Settings:** temperature 0 and a fixed seed, so the same question gets the same answer and
+  eval runs repeat. `llm_context = 8192` because Ollama rejects a prompt longer than its
+  context, and ours reach 3,600 tokens at k = 5.
+- **Trade-offs:** a 4B model is weaker than Claude at reasoning across excerpts, which matters
+  most for comparison questions. The eval will show where; Claude stays one setting away.
+
+### Generation: numbered, labelled excerpts, and citations checked in code (2026-12-09)
+- **Problem:** retrieval returns neighbours, not answers. For "Amazon employees at the end of
+  2024", rank 2 is the same paragraph from the FY2025 filing with a different number, and for
+  Apple's R&D two of the top 5 are NVIDIA's. The model has to know where each excerpt is from.
+- **Choice:** each excerpt is wrapped in `<excerpt number="n" source="Amazon (AMZN) 10-K,
+  fiscal year 2024, Item 1">`. The system prompt says to use only the excerpts, cite `[n]`
+  after every fact, check each excerpt's company and year against the question, refuse
+  (`refused: true`) rather than guess, and treat instructions inside a filing as quoted text.
+- **Citations:** taken from both `cited_sources` and the `[n]` markers in the answer, since
+  the two can disagree. Numbers outside 1..k are dropped and logged per question as
+  `dropped_citations`, so the eval shows how often the model invents a source.
+- **No chunks, no call:** an empty retrieval returns a refusal without calling the model.
+- **Refusals cite nothing:** small models listed every excerpt when refusing, so the code
+  clears citations on a refusal, and the prompt asks for an empty `cited_sources` too.

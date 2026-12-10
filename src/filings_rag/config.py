@@ -47,7 +47,17 @@ class Settings:
     embedding_model: str = field(
         default_factory=lambda: _env("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
     )
-    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "claude-opus-5-5"))
+    # Generation. "ollama" runs an open model on this machine's GPU through the Ollama app:
+    # free and offline. qwen3.5:4b fits a 6 GB GPU and answers in about 2 seconds. "anthropic"
+    # calls Claude through the paid API; set LLM_MODEL to a Claude model too (claude-opus-5-5).
+    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "ollama"))
+    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "qwen3.5:4b"))
+    # Ollama only. llm_context is the context window in tokens: prompts run up to about 3,600
+    # at k = 5, and Ollama rejects a longer prompt. Thinking took 25x longer on a laptop GPU
+    # and sometimes ran out of tokens before answering, so it's off.
+    llm_context: int = 8192
+    llm_think: bool = False
+    # Claude only: how hard Claude Opus 5.5 thinks ("low" to "max"; "medium" is its default).
     llm_effort: str = field(default_factory=lambda: _env("LLM_EFFORT", "medium"))
 
     # Evaluation

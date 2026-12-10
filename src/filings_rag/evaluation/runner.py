@@ -105,6 +105,7 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
         "evidence_recall": recall,
         "retrieved": [chunk.id for chunk in chunks],
         "cited": answer.cited_chunk_ids,
+        "dropped_citations": answer.dropped_citations,  # excerpt numbers the model invented
         "latency_ms": round(result.total_ms),
         "input_tokens": answer.input_tokens,
         "output_tokens": answer.output_tokens,

@@ -36,7 +36,7 @@ comparisons span companies, and years matter.*
 ```
 EDGAR -> download -> HTML -> parse -> text -> chunk -> embed -> Qdrant
                                                                   |
-question -> embed -> top-k chunks -> numbered excerpts -> Claude -> answer + [n] citations, or refusal
+question -> embed -> top-k chunks -> numbered excerpts -> LLM -> answer + [n] citations, or refusal
 ```
 
 *TODO: update this as the design changes (hybrid search, reranking, query decomposition).*
@@ -64,8 +64,17 @@ uv sync
 copy .env.example .env
 ```
 
-Then edit `.env`: set `SEC_USER_AGENT` to your name and email, which EDGAR requires. For Claude,
-run `ant auth login` (or set `ANTHROPIC_API_KEY` in `.env`).
+Then edit `.env`: set `SEC_USER_AGENT` to your name and email, which EDGAR requires.
+
+Answers come from an open model running on your own GPU, so they're free. Install
+[Ollama](https://ollama.com/download), then download the model (3.4 GB, fits a 6 GB GPU):
+
+```powershell
+ollama pull qwen3.5:4b
+```
+
+To use Claude instead (paid API), set `LLM_PROVIDER=anthropic` and `LLM_MODEL=claude-opus-5-5`
+in `.env`, then run `ant auth login` (or set `ANTHROPIC_API_KEY` in `.env`).
 
 ```powershell
 uv run filings-rag download       # 10-Ks for AAPL, MSFT, NVDA, AMZN, GOOGL, FY2024-2025
@@ -77,8 +86,9 @@ uv run filings-rag report         # markdown table of every eval run
 uv run pytest
 ```
 
-Each eval run makes one Claude call per question. The token columns in `results/experiments.csv`
-show what a run costs. For cheap iteration, try `uv run filings-rag eval --limit 10 ...` first.
+Each eval run makes one model call per question: about 2 seconds each on a laptop RTX 3060, and
+free. With Claude, the token columns in `results/experiments.csv` show what a run costs. For quick
+iteration, try `uv run filings-rag eval --limit 10 ...` first.
 
 ## Project layout
 
@@ -90,33 +100,33 @@ src/filings_rag/
   chunking.py        three chunkers: fixed windows, sentences, sections
   indexing.py        embed chunks (bge-small), store in Qdrant (local, data/index/)
   retrieval.py       dense search: embed the question, closest chunks from Qdrant
-  generation.py      TODO: prompt, cited answer, refusal
-  llm.py             Claude API wrapper (structured output, tokens, latency)
+  generation.py      prompt with numbered excerpts, cited answer or refusal
+  llm.py             one structured call to Ollama (local, free) or Claude (paid API)
   pipeline.py        retrieve, then generate
   evaluation/        dataset, metrics, judge (TODO), runner, report
   cli.py             the filings-rag command
 data/eval/           your eval set (format in data/eval/README.md)
 results/             experiments.csv plus one JSON file per run
 docs/decisions.md    why each design choice was made
-tests/               parse, chunking, indexing, retrieval, metrics, dataset, download, runner
+tests/               every module, with fake models (no Ollama or API calls)
 ```
 
 ## Build order
 
 **Week 1: baseline, end to end.**
-1. Parsing, chunking, indexing and retrieval are done. For the baseline run, set
+1. Parsing, chunking, indexing, retrieval and generation are done. For the baseline run, set
    `parser = "basic"` and `chunker = "fixed"` in `config.py` and run `build-index`, so later
    runs can show what each upgrade bought.
-2. `filings-rag search` shows what retrieval finds for a question, with no Claude call.
-3. `generation.py`: prompt, citations, refusal.
-4. `filings-rag ask` until answers look sane. Read `data/processed/` to see what parsing produced.
-5. Write about 60 questions in `data/eval/questions.jsonl`, then run `eval --name baseline`.
+2. `filings-rag search` shows what retrieval finds for a question, without calling the model.
+3. `filings-rag ask` until answers look sane. Read `data/processed/` to see what parsing produced.
+4. Write about 60 questions in `data/eval/questions.jsonl`, then run `eval --name baseline`.
 
 **Week 2: improve, one change per eval run.** The structured parser (`parser`), sentence
 and section chunking (`chunker`), chunk size, hybrid search, reranking, metadata filters,
-the BGE query instruction, splitting comparison questions into sub-queries, and an answer
-judge (`judge.py`). After each run, tag the wrong answers' `failure_type` in its run file
+the BGE query instruction, a bigger answer model (`qwen3:8b`), splitting comparison questions
+into sub-queries, and an answer judge (`judge.py`). After each run, tag the wrong answers' `failure_type` in its run file
 and add an entry to `docs/decisions.md`.
 
 **Week 3: ship.** Add a UI (Streamlit or FastAPI), deploy it with rate limiting and a spend cap,
-score the holdout once, and fill in this README.
+score the holdout once, and fill in this README. A deployed app can't reach your GPU, so it needs
+a hosted model there: compare free tiers when you get to it, since their limits change often.

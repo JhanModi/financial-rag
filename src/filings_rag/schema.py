@@ -48,6 +48,7 @@ class Answer:
     refused: bool = False  # True when the system says the filings don't contain the answer
     input_tokens: int = 0
     output_tokens: int = 0
+    dropped_citations: list[int] = field(default_factory=list)  # cited excerpts that don't exist
 
 
 @dataclass(frozen=True)

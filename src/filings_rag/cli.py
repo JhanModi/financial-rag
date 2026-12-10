@@ -120,6 +120,8 @@ def _ask(settings: Settings, question: str) -> None:
             if chunk and chunk.section:
                 where += f", {chunk.section}"
             print(f"  - {where} ({chunk_id})")
+    if answer.dropped_citations:
+        print(f"  (ignored citations of excerpts that don't exist: {answer.dropped_citations})")
     print(
         f"\nretrieval {result.retrieval_ms:,.0f} ms | generation {result.generation_ms:,.0f} ms"
         f" | {answer.input_tokens:,} input / {answer.output_tokens:,} output tokens"
