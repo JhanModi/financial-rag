@@ -27,16 +27,22 @@ def test_quote_matches_despite_typography_and_whitespace():
     assert is_relevant(c, Evidence("NVDA", 2025, quote="data center revenue grew"))
 
 
-def test_wrong_company_or_year_never_matches():
+def test_a_quote_never_matches_another_company():
     c = chunk("Data Center revenue grew")
-    assert not is_relevant(c, Evidence("NVDA", 2024, quote="Data Center revenue"))
     assert not is_relevant(c, Evidence("AAPL", 2025, quote="Data Center revenue"))
 
 
-def test_section_evidence_needs_sectioned_chunks():
+def test_a_quote_matches_in_any_of_the_companys_filings():
+    # The FY2025 10-K repeats FY2024's figures, so it answers a FY2024 question too.
+    later_filing = chunk("Research and development | 2025: $34,550 | 2024: $31,370", year=2025)
+    assert is_relevant(later_filing, Evidence("NVDA", 2024, quote="31,370"))
+
+
+def test_section_evidence_needs_sectioned_chunks_from_that_year():
     ev = Evidence("NVDA", 2025, section="Item 1A")
     assert not is_relevant(chunk("anything"), ev)
     assert is_relevant(chunk("anything", section="item 1a"), ev)
+    assert not is_relevant(chunk("anything", section="Item 1A", year=2024), ev)
 
 
 def test_first_relevant_rank_is_one_based():

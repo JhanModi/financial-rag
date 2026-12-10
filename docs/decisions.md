@@ -23,6 +23,24 @@ words, or change the decision and say why.
   chunk is a hit if it contains the quote.
 - **Trade-offs:** a quote that crosses a chunk boundary matches nothing, so quotes must be short.
 
+### Eval quotes: match in any of the company's filings, and survive both parsers (2026-12-10)
+- **Problem 1:** each 10-K repeats prior years' figures. Apple's FY2024 R&D (31,370) is in 8
+  chunks: 4 from the FY2024 10-K and 4 from the FY2025 one, as its prior-year column. Matching
+  evidence only within the filing it was copied from counted those 4 FY2025 chunks as misses,
+  though they answer the question.
+- **Choice 1:** a quote matches in any of the same company's filings. The quote itself pins
+  the fact (a figure, a sentence), so a match elsewhere is the same fact. Section-only
+  evidence still has to come from that year's filing.
+- **Problem 2:** quotes copied from structured-parser output carry its table formatting
+  (`Research and development | 2024: $31,370`), which the basic parser's text never contains.
+  The baseline runs on the basic parser, so those questions would always miss there and make
+  the structured parser look better than it is.
+- **Choice 2:** quote table figures alone (`31,370`). `filings-rag check-eval` parses every
+  filing with both parsers and flags a quote that's missing from either one, that crosses a
+  chunk boundary, that's in more than 10 of a company's chunks, or that sits in a different
+  section than labelled. `filings-rag find` shows exactly where a phrase is, matched the way
+  the eval matches it.
+
 ### Holdout split by hashing question ids
 - **Problem:** tuning against every question overfits to the eval set.
 - **Choice:** about 30% of questions are held out by a hash of their id. A question keeps its

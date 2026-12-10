@@ -17,8 +17,13 @@ _TYPOGRAPHY = str.maketrans(
 
 def normalize(text: str) -> str:
     """Lowercase and flatten SEC HTML quirks: non-breaking spaces, curly quotes, long dashes."""
+    return flatten(text).lower()
+
+
+def flatten(text: str) -> str:
+    """normalize() without the lowercasing, for showing text to people."""
     text = unicodedata.normalize("NFKC", text).translate(_TYPOGRAPHY)
-    return re.sub(r"\s+", " ", text).strip().lower()
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def is_relevant(chunk: Chunk, evidence: Evidence) -> bool:
@@ -26,14 +31,19 @@ def is_relevant(chunk: Chunk, evidence: Evidence) -> bool:
 
     Evidence is matched by quote (or section), never by chunk id, so the eval set keeps working
     when you change how documents are chunked.
+
+    A quote matches in any of the company's filings, not just the year it was copied from: each
+    10-K repeats the prior years' figures, so Apple's FY2025 10-K holds its FY2024 R&D figure
+    too, and a chunk from either filing answers the question.
     """
-    if chunk.ticker != evidence.ticker or chunk.fiscal_year != evidence.fiscal_year:
+    if chunk.ticker != evidence.ticker:
         return False
     if evidence.quote:
         return normalize(evidence.quote) in normalize(chunk.text)
     # Section-only evidence can match only once chunks carry sections.
     return (
-        chunk.section is not None
+        chunk.fiscal_year == evidence.fiscal_year
+        and chunk.section is not None
         and evidence.section is not None
         and chunk.section.lower() == evidence.section.lower()
     )

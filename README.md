@@ -81,6 +81,8 @@ uv run filings-rag download       # 10-Ks for AAPL, MSFT, NVDA, AMZN, GOOGL, FY2
 uv run filings-rag build-index    # parse, chunk, embed, store
 uv run filings-rag search "What was Microsoft's total revenue in fiscal 2025?"  # retrieval only
 uv run filings-rag ask "What were NVIDIA's main risk factors in fiscal 2025?"
+uv run filings-rag find "31,370" --ticker AAPL   # exact quotes for the eval set
+uv run filings-rag check-eval    # check every eval quote against the filings
 uv run filings-rag eval --name baseline --notes "basic parser, fixed 1500-char chunks, dense only"
 uv run filings-rag report         # markdown table of every eval run
 uv run pytest
@@ -103,7 +105,7 @@ src/filings_rag/
   generation.py      prompt with numbered excerpts, cited answer or refusal
   llm.py             one structured call to Ollama (local, free) or Claude (paid API)
   pipeline.py        retrieve, then generate
-  evaluation/        dataset, metrics, judge (TODO), runner, report
+  evaluation/        dataset, metrics, quote checker, judge (TODO), runner, report
   cli.py             the filings-rag command
 data/eval/           your eval set (format in data/eval/README.md)
 results/             experiments.csv plus one JSON file per run
@@ -119,7 +121,8 @@ tests/               every module, with fake models (no Ollama or API calls)
    runs can show what each upgrade bought.
 2. `filings-rag search` shows what retrieval finds for a question, without calling the model.
 3. `filings-rag ask` until answers look sane. Read `data/processed/` to see what parsing produced.
-4. Write about 60 questions in `data/eval/questions.jsonl`, then run `eval --name baseline`.
+4. Write about 60 questions in `data/eval/questions.jsonl` (the workflow is in
+   `data/eval/README.md`), get `check-eval` clean, then run `eval --name baseline`.
 
 **Week 2: improve, one change per eval run.** The structured parser (`parser`), sentence
 and section chunking (`chunker`), chunk size, hybrid search, reranking, metadata filters,

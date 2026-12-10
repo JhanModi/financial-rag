@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from pathlib import Path
 
 from filings_rag.config import Settings, get_settings
 from filings_rag.evaluation.dataset import SPLITS
@@ -39,10 +40,19 @@ def main(argv: list[str] | None = None) -> int:
 
     commands.add_parser("report", help="print the experiments table as markdown")
 
+    find = commands.add_parser("find", help="find a phrase in the chunks, to copy an exact quote")
+    find.add_argument("phrase")
+    find.add_argument("--ticker", help="only this company, e.g. AAPL")
+    find.add_argument("--year", type=int, help="only this fiscal year's filing, e.g. 2024")
+
+    check = commands.add_parser("check-eval", help="check every evidence quote in the eval set")
+    check.add_argument("--file", type=Path, help="eval file (default: data/eval/questions.jsonl)")
+
     args = parser.parse_args(argv)
-    question = getattr(args, "question", None)
-    if question is not None and not question.strip():
-        parser.error("the question is empty")
+    for name in ("question", "phrase"):
+        text = getattr(args, name, None)
+        if text is not None and not text.strip():
+            parser.error(f"the {name} is empty")
     overrides = {"top_k": args.top_k} if getattr(args, "top_k", None) else {}
     settings = get_settings(**overrides)
     try:
@@ -83,6 +93,39 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> None:
         from filings_rag.evaluation.report import markdown_table
 
         print(markdown_table(settings.results_dir / "experiments.csv"))
+    elif args.command == "find":
+        _find(settings, args.phrase, args.ticker, args.year)
+    elif args.command == "check-eval":
+        from filings_rag.evaluation.check import run_check
+
+        if not run_check(settings, args.file):
+            raise SystemExit(1)
+
+
+def _find(settings: Settings, phrase: str, ticker: str | None, year: int | None) -> None:
+    """Where a phrase appears, matched exactly the way the eval matches evidence quotes."""
+    from filings_rag.evaluation.check import (
+        STRUCTURED_ONLY,
+        find_in_chunks,
+        load_current_chunks,
+    )
+
+    matches = find_in_chunks(phrase, load_current_chunks(settings), ticker, year)
+    shown = 15
+    print(f'"{phrase}" is in {len(matches)} chunks.')
+    for match in matches[:shown]:
+        chunk = match.chunk
+        where = f"{chunk.ticker} FY{chunk.fiscal_year}"
+        if chunk.section:
+            where += f", {chunk.section}"
+        print(f"\n  {where}  ({chunk.id})\n  {match.snippet}")
+    if len(matches) > shown:
+        print(f"\n  ...and {len(matches) - shown} more. Narrow it with --ticker and --year.")
+    if STRUCTURED_ONLY.search(phrase):
+        print(
+            "\nTip: ' | ' and labels like '2024: ' come from the structured parser's tables. "
+            "Quote just the figure (e.g. 31,370) so the basic parser's text matches too."
+        )
 
 
 def _search(settings: Settings, question: str) -> None:
