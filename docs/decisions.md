@@ -220,3 +220,19 @@ words, or change the decision and say why.
 - **Decision:** keep the structured parser for now and test it with section chunking, which
   never cuts a table row. The parser was built for that pairing; this run shows it doesn't
   help alone.
+
+### Eval: section chunking on the structured parser, still below the baseline (2026-12-10)
+- **Change:** `chunker = "sections"`, on top of the structured parser. Everything else
+  unchanged.
+- **Evidence:** dev split, 41 questions. Against structured-parser: Hit@5 16% → 19%, MRR
+  0.12 → 0.13, evidence recall 16% → 19%. Facts 44% → 56%, tables 8% → 8%, comparisons 0% →
+  0%. Against the baseline (34%) it still lost 6 hits and gained 1 (`amzn-2025-fact-01`).
+- **Why tables didn't recover:** whole rows fixed the cut-off labels, but chunks full of
+  labelled figures still look alike to the embedding model. NVIDIA's stock-performance table
+  and Microsoft's revenue-by-product tables came up for 6 to 8 unrelated questions each.
+- **Not a company or year problem:** the share of retrieved chunks from the wrong company is
+  3 to 6% in all three runs, and the share from the right company's other filing is about 40%
+  in all three. The misses are the wrong passage within the right company.
+- **Decision:** keep the structured parser and section chunking, and try hybrid search next:
+  keyword matching on row labels ("Inventories", "Research and development") is where dense
+  embeddings fail. If it doesn't beat the baseline, go back to the basic parser.

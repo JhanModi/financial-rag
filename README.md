@@ -15,6 +15,7 @@ made things worse.*
 |---|---|---|---|---|---|---|---|---|
 | baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | – | 100% | 69% | 2.4 s |
 | structured-parser | structured parser (labelled table rows, no page headers), still fixed chunks | 16% | 0.12 | 16% | – | 100% | 72% | 2.4 s |
+| sections | + section chunking (whole sentences and table rows, never crossing an Item) | 19% | 0.13 | 19% | – | 100% | 66% | 2.4 s |
 
 Accuracy stays empty until the answer judge exists (Week 2).
 
