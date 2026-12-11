@@ -59,8 +59,20 @@ what you learned. The experiments that didn't work belong here too.*
 
 ## Failure analysis
 
-*TODO: from the `failure_type` tags in `results/runs/`, give the counts per type (parsing,
-retrieval miss, ranking, generation, bad label) and one representative example of each.*
+From the hybrid run: 23 wrong answers out of 32 answerable dev questions, each tagged by the
+first pipeline stage that lost the evidence (`failure_type` and `failure_note` in its run file).
+
+| Failure type | Count | Example |
+|---|---|---|
+| Ranking: among the hybrid candidates (top 50 of each list), below the top 5 | 15 | nvda-2025-fact-01: NVIDIA's headcount at fused rank 15 |
+| Retrieval miss: in neither top-50 list | 7 | amzn-2025-comparison-02: "AWS or Google Cloud?" retrieved five Alphabet chunks |
+| Generation: retrieved, then misread | 1 | amzn-2024-table-02: balance sheet at rank 1, read the 2025 column for a 2024 question |
+| Parsing | 0 | every evidence quote is in some chunk |
+| Bad label | 0 | |
+
+Ranking is the main failure, and comparisons fail most (9 of 10), often because one company fills
+the top 5. When the evidence isn't retrieved, the model mostly refuses, so most false
+refusals are right given what it saw. Details in `docs/decisions.md`.
 
 ## Limitations
 

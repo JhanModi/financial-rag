@@ -352,3 +352,49 @@ words, or change the decision and say why.
   after the next runs, and add labels for any new kind of answer.
 - **Trade-offs:** about 3.6 s per graded answer, roughly a minute per eval run. Refusals
   cost nothing.
+
+### Failure analysis: the hybrid run's 23 wrong answers (2026-12-11)
+- **Problem:** four runs, and the next experiment was still chosen by guesswork. The Week 2
+  plan says to tag each wrong answer's `failure_type`; none had been tagged.
+- **Method:** for each wrong answer, every evidence quote was traced through the pipeline:
+  is it in the parsed text, in a chunk, and at what rank in the full dense list, the full
+  BM25 list and the fused list of 50 + 50 candidates. The trace reproduced the run's top 5
+  for all 23. Tags follow the first stage that lost the evidence: in no chunk = parsing; in
+  neither top-50 list = retrieval miss; among the candidates but below the top 5 = ranking;
+  in the top 5 but answered wrong = generation. Each label was reread for errors. Tags and a
+  one-line `failure_note` per answer are in the hybrid run file.
+- **Counts:**
+
+  | Failure type | Fact | Table | Comparison | Total |
+  |---|---|---|---|---|
+  | Ranking | 3 | 7 | 5 | **15** |
+  | Retrieval miss | 0 | 3 | 4 | **7** |
+  | Generation | 0 | 1 | 0 | **1** |
+  | Parsing | 0 | 0 | 0 | 0 |
+  | Bad label | 0 | 0 | 0 | 0 |
+
+- **What it shows:**
+  - **Ranking is the main failure.** The evidence was among the candidates for 15 of 23.
+    The rank that would have been needed (for comparisons, the worse of the two): 10 or
+    better for 5, 20 or better for 8, 50 or better for 12, and 51 to 66 for 3.
+  - **Comparisons fail on retrieval: 9 of 10 wrong.** In 3 of their 4 misses, one company
+    filled all five slots (or four of them): "AWS or Google Cloud?" retrieved five Alphabet
+    chunks. Five excerpts can't hold two companies' tables when one ranks higher.
+  - **Parsing isn't the problem.** Every evidence quote is in some chunk. That includes all
+    six Apple questions, which fail in every run (4 ranking, 2 misses), which disproves the
+    guess that Apple's filings parse badly.
+  - **Paraphrases miss in both lists.** "Stock of goods" for inventories; "R&D bill", where
+    BM25's tokenizer drops "r" and "d" as single letters. One balance-sheet chunk starts
+    mid-table without its title (msft-2025-table-02).
+  - **Table evidence ranks low in both lists.** Of the 10 failed table questions, dense
+    placed the evidence in its top 10 once, BM25 twice.
+  - **The model fails safe when retrieval fails.** With the evidence missing it refused (15)
+    or said the excerpts lack it (3); 4 times it took a look-alike figure from a retrieved
+    chunk: the cash-flow change in payables for the balance, another year's goodwill, a
+    different Data Center table, another payables figure. It misread retrieved evidence
+    once (the 2025 column for a 2024 question). Most false refusals are right given what
+    was retrieved.
+- **Next:** reranking, since the evidence was among the candidates for 15 of 23: a
+  cross-encoder reorders the ~100 hybrid candidates before the top 5 is taken. Then
+  per-company sub-queries for comparisons (4 misses plus 5 ranking failures). Raising
+  `top_k` to 10 would catch only 5 of the 15 and double the context for a 4B model.
