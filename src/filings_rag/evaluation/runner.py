@@ -10,7 +10,7 @@ from pathlib import Path
 
 from filings_rag.config import Settings
 from filings_rag.evaluation.dataset import load_questions, select_split
-from filings_rag.evaluation.judge import judge_answer
+from filings_rag.evaluation.judge import Judge, load_labels
 from filings_rag.evaluation.metrics import (
     evidence_recall,
     first_relevant_rank,
@@ -19,6 +19,7 @@ from filings_rag.evaluation.metrics import (
     mrr,
     percentile,
 )
+from filings_rag.llm import LLMError
 from filings_rag.schema import EvalQuestion
 
 # Tag each wrong answer by hand in the run file. The counts tell you what to fix next.
@@ -27,6 +28,7 @@ FAILURE_TYPES = ("parsing", "retrieval_miss", "ranking", "generation", "bad_labe
 CSV_FIELDS = [
     "timestamp", "run", "split", "notes", "n", "errors",
     "hit_at_k", "mrr", "evidence_recall", "answer_accuracy", "graded",
+    "hand_accuracy", "hand_graded",
     "correct_refusal_rate", "false_refusal_rate",
     "p50_latency_ms", "p95_latency_ms", "avg_input_tokens", "avg_output_tokens",
     "config",
@@ -56,10 +58,16 @@ def run_eval(
         row = evaluate_one(pipeline, question)
         rows.append(row)
         print(f"[{i}/{len(questions)}] {_row_status(row)}  {question.id}")
+    # Grade once everything is answered: on a small GPU, alternating between the answer model
+    # and a different judge model would reload one of them for every question.
+    judge = Judge(settings)
+    print(f"Grading the answers with {judge.model}...")
+    grade_rows(judge, rows)
+    attach_hand_grades(rows, _hand_labels(settings))
+    _print_disagreements(rows)
 
     summary = summarize(rows, settings.top_k)
-    by_type = {t: summarize([r for r in rows if r["type"] == t], settings.top_k)
-               for t in sorted({r["type"] for r in rows})}  # fmt: skip
+    by_type = summarize_by_type(rows, settings.top_k)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     config = settings.snapshot()
     run_path = write_run_file(
@@ -73,6 +81,7 @@ def run_eval(
 
 
 def evaluate_one(pipeline, question: EvalQuestion) -> dict:
+    """Run one question through the pipeline and score retrieval. grade_rows() grades it."""
     row = {
         "id": question.id,
         "type": question.type,
@@ -91,7 +100,7 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
     if question.answerable:
         rank = first_relevant_rank(chunks, question.evidence)
         recall = evidence_recall(chunks, question.evidence)
-        correct = judge_answer(question, answer)
+        correct = None  # until grade_rows()
     else:
         rank = recall = None
         correct = answer.refused  # for unanswerable questions, refusing is the right answer
@@ -101,6 +110,7 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
         "answer": answer.text,
         "refused": answer.refused,
         "correct": correct,
+        "judge_reason": None,
         "first_relevant_rank": rank,
         "evidence_recall": recall,
         "retrieved": [chunk.id for chunk in chunks],
@@ -114,12 +124,66 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
     }
 
 
+def grade_rows(judge: Judge, rows: list[dict]) -> None:
+    """Set `correct` and `judge_reason` on every answerable row, in place."""
+    for row in rows:
+        if row.get("error") or row["type"] == "unanswerable":
+            continue
+        try:
+            verdict = judge.grade(
+                row["question"], row["reference_answer"], row["answer"], row["refused"]
+            )
+        except LLMError as exc:  # a failed grade leaves the answer ungraded, not the run lost
+            row["correct"], row["judge_reason"] = None, f"judge failed: {exc}"
+        else:
+            row["correct"], row["judge_reason"] = verdict.correct, verdict.reason
+
+
+def attach_hand_grades(rows: list[dict], labels: list[dict]) -> None:
+    """Set `hand_correct` on every answerable row, in place, from the hand labels: a refusal is
+    wrong, an answer someone labelled gets that grade, any other answer None. The judge never
+    sees these; they sit beside its verdict so a run shows where the two differ."""
+    grades = {(label["id"], label["answer"]): label["correct"] for label in labels}
+    for row in rows:
+        if row.get("error") or row["type"] == "unanswerable":
+            continue
+        row["hand_correct"] = False if row["refused"] else grades.get((row["id"], row["answer"]))
+
+
+def grade_run(settings: Settings, run_path: Path) -> dict:
+    """Grade an earlier run's answers with the current judge, without rerunning the pipeline.
+
+    Rewrites the run file's verdicts, hand grades and summaries, and the run's row in
+    experiments.csv.
+    """
+    record = json.loads(run_path.read_text(encoding="utf-8"))
+    judge = Judge(settings)
+    print(f"Grading {record['run']} ({run_path.name}) with {judge.model}...")
+    grade_rows(judge, record["rows"])
+    attach_hand_grades(record["rows"], _hand_labels(settings))
+    _print_disagreements(record["rows"])
+    k = record["config"]["top_k"]
+    record["summary"] = summarize(record["rows"], k)
+    record["by_type"] = summarize_by_type(record["rows"], k)
+    record["graded_by"] = judge.model
+    run_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    update_experiment(settings.results_dir / "experiments.csv", record)
+    _print_summary(record["summary"], record["by_type"], run_path)
+    return record["summary"]
+
+
+def summarize_by_type(rows: list[dict], k: int) -> dict:
+    return {t: summarize([r for r in rows if r["type"] == t], k)
+            for t in sorted({r["type"] for r in rows})}  # fmt: skip
+
+
 def summarize(rows: list[dict], k: int) -> dict:
     done = [r for r in rows if r.get("error") is None]
     answerable = [r for r in done if r["type"] != "unanswerable"]
     unanswerable = [r for r in done if r["type"] == "unanswerable"]
     ranks = [r["first_relevant_rank"] for r in answerable]
     graded = [r["correct"] for r in answerable if r["correct"] is not None]
+    hand = [r["hand_correct"] for r in answerable if r.get("hand_correct") is not None]
     latencies = [r["latency_ms"] for r in done]
     return {
         "n": len(rows),
@@ -129,6 +193,8 @@ def summarize(rows: list[dict], k: int) -> dict:
         "evidence_recall": mean([r["evidence_recall"] for r in answerable]),
         "answer_accuracy": mean(graded),
         "graded": len(graded),
+        "hand_accuracy": mean(hand),
+        "hand_graded": len(hand),
         "correct_refusal_rate": mean([r["refused"] for r in unanswerable]),
         "false_refusal_rate": mean([r["refused"] for r in answerable]),
         "p50_latency_ms": percentile(latencies, 50),
@@ -186,6 +252,37 @@ def append_experiment(
         writer.writerow(row)
 
 
+def update_experiment(csv_path: Path, record: dict) -> None:
+    """Replace the accuracy columns of a run's row in experiments.csv after regrading it."""
+    with csv_path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    run = (record["timestamp"], record["run"])
+    matches = [r for r in rows if (r["timestamp"], r["run"]) == run]
+    if len(matches) != 1:
+        raise SystemExit(f"Expected 1 row for {record['run']} in {csv_path}, found {len(matches)}.")
+    for column in ("answer_accuracy", "graded", "hand_accuracy", "hand_graded"):
+        matches[0][column] = _cell(record["summary"][column])
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _hand_labels(settings: Settings) -> list[dict]:
+    path = settings.judge_labels_path
+    return load_labels(path) if path.exists() else []
+
+
+def _print_disagreements(rows: list[dict]) -> None:
+    for row in rows:
+        judge, hand = row.get("correct"), row.get("hand_correct")
+        if judge is not None and hand is not None and judge != hand:
+            print(
+                f"  judge says {'correct' if judge else 'wrong'}, hand grade says"
+                f" {'correct' if hand else 'wrong'}: {row['id']}. {row['judge_reason']}"
+            )
+
+
 def _cell(value) -> str | int | float:
     if value is None:
         return ""
@@ -198,20 +295,25 @@ def _row_status(row: dict) -> str:
     if row["type"] == "unanswerable":
         return "refused" if row["refused"] else "ANSWERED (should refuse)"
     rank = row["first_relevant_rank"]
-    return f"evidence at rank {rank}" if rank else "evidence MISSING"
+    status = f"evidence at rank {rank}" if rank else "evidence MISSING"
+    return f"{status}, refused" if row["refused"] else f"{status}, answered"
 
 
 def _print_summary(summary: dict, by_type: dict, run_path: Path) -> None:
     def pct(value):
         return "-" if value is None else f"{value:.0%}"
 
+    accuracy = f"accuracy {pct(summary['answer_accuracy'])} ({summary['graded']} graded)"
+    if summary.get("hand_graded"):
+        accuracy += f", by hand {pct(summary['hand_accuracy'])} ({summary['hand_graded']})"
     print()
     print(f"Hit@k {pct(summary['hit_at_k'])} | evidence recall {pct(summary['evidence_recall'])}"
-          f" | accuracy {pct(summary['answer_accuracy'])} ({summary['graded']} graded)"
+          f" | {accuracy}"
           f" | correct refusals {pct(summary['correct_refusal_rate'])}"
           f" | false refusals {pct(summary['false_refusal_rate'])}"
           f" | errors {summary['errors']}")  # fmt: skip
     for qtype, s in by_type.items():
         print(f"  {qtype:<13} n={s['n']:<3} hit@k {pct(s['hit_at_k'])}"
-              f"  evidence recall {pct(s['evidence_recall'])}")  # fmt: skip
+              f"  evidence recall {pct(s['evidence_recall'])}"
+              f"  accuracy {pct(s['answer_accuracy'])}")  # fmt: skip
     print(f"Run saved to {run_path}")

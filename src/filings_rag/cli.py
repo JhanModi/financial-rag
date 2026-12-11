@@ -48,6 +48,16 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check-eval", help="check every evidence quote in the eval set")
     check.add_argument("--file", type=Path, help="eval file (default: data/eval/questions.jsonl)")
 
+    check_judge = commands.add_parser(
+        "check-judge", help="measure how often the answer judge agrees with hand labels"
+    )
+    check_judge.add_argument(
+        "--file", type=Path, help="labels file (default: data/eval/judge_labels.jsonl)"
+    )
+
+    grade = commands.add_parser("grade", help="grade an earlier run's answers with the judge")
+    grade.add_argument("run_file", type=Path, help="a run file in results/runs/")
+
     args = parser.parse_args(argv)
     for name in ("question", "phrase"):
         text = getattr(args, name, None)
@@ -100,6 +110,16 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> None:
 
         if not run_check(settings, args.file):
             raise SystemExit(1)
+    elif args.command == "check-judge":
+        from filings_rag.evaluation.judge import run_check_judge
+
+        run_check_judge(settings, args.file)
+    elif args.command == "grade":
+        from filings_rag.evaluation.runner import grade_run
+
+        if not args.run_file.exists():
+            raise SystemExit(f"No run file at {args.run_file}.")
+        grade_run(settings, args.run_file)
 
 
 def _find(settings: Settings, phrase: str, ticker: str | None, year: int | None) -> None:

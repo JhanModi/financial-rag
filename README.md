@@ -13,12 +13,15 @@ made things worse.*
 
 | Run | Change | Hit@5 | MRR | Evidence recall | Accuracy | Correct refusals | False refusals | p50 latency |
 |---|---|---|---|---|---|---|---|---|
-| baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | – | 100% | 69% | 2.4 s |
-| structured-parser | structured parser (labelled table rows, no page headers), still fixed chunks | 16% | 0.12 | 16% | – | 100% | 72% | 2.4 s |
-| sections | + section chunking (whole sentences and table rows, never crossing an Item) | 19% | 0.13 | 19% | – | 100% | 66% | 2.4 s |
-| hybrid | + hybrid search: dense and BM25 (over source label and text), reciprocal rank fusion | 38% | 0.25 | 33% | – | 100% | 47% | 2.3 s |
+| baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | 22% | 100% | 69% | 2.4 s |
+| structured-parser | structured parser (labelled table rows, no page headers), still fixed chunks | 16% | 0.12 | 16% | 19% | 100% | 72% | 2.4 s |
+| sections | + section chunking (whole sentences and table rows, never crossing an Item) | 19% | 0.13 | 19% | 19% | 100% | 66% | 2.4 s |
+| hybrid | + hybrid search: dense and BM25 (over source label and text), reciprocal rank fusion | 38% | 0.25 | 33% | 28% | 100% | 47% | 2.3 s |
 
-Accuracy stays empty until the answer judge exists (Week 2).
+Accuracy is graded by the answer judge (qwen3:8b, local). It agrees with the hand grades on all
+45 labelled answers, and so on every answer in these four runs, which were all graded by hand
+too (`hand_correct` in each run file). The judge was fixed on those same labels, so new answers
+need fresh hand checks.
 
 **Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
 (41 dev, 23 holdout). Scores above are on the dev split.
@@ -28,7 +31,9 @@ What the metrics mean:
 - **Hit@k:** share of questions where a chunk containing the answer was retrieved.
 - **MRR:** how high that chunk ranked (1.0 means always first).
 - **Evidence recall:** share of the needed passages found. Comparison questions need all of them.
-- **Accuracy:** answers graded correct against the reference answer.
+- **Accuracy:** share of answerable questions answered correctly, graded against the reference
+  answer by an LLM judge. A refusal counts as wrong, and so does an answer that says the
+  excerpts don't contain the information.
 - **Correct refusals / false refusals:** refusing when the filings don't have the answer (good),
   and refusing when they do (bad). Track both. Either one alone is easy to game.
 
@@ -89,8 +94,10 @@ uv run filings-rag search "What was Microsoft's total revenue in fiscal 2025?"  
 uv run filings-rag ask "What were NVIDIA's main risk factors in fiscal 2025?"
 uv run filings-rag find "31,370" --ticker AAPL   # exact quotes for the eval set
 uv run filings-rag check-eval    # check every eval quote against the filings
+uv run filings-rag check-judge   # how often the answer judge agrees with hand grades
 uv run filings-rag eval --name baseline --notes "basic parser, fixed 1500-char chunks, dense only"
 uv run filings-rag report         # markdown table of every eval run
+uv run filings-rag grade results/runs/<run>.json   # regrade an earlier run with the judge
 uv run pytest
 ```
 
@@ -112,7 +119,7 @@ src/filings_rag/
   generation.py      prompt with numbered excerpts, cited answer or refusal
   llm.py             one structured call to Ollama (local, free) or Claude (paid API)
   pipeline.py        retrieve, then generate
-  evaluation/        dataset, metrics, quote checker, judge (TODO), runner, report
+  evaluation/        dataset, metrics, quote checker, answer judge, runner, report
   cli.py             the filings-rag command
 data/eval/           your eval set (format in data/eval/README.md)
 results/             experiments.csv plus one JSON file per run

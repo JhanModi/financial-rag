@@ -67,6 +67,11 @@ class Settings:
 
     # Evaluation
     holdout_fraction: float = 0.3
+    # The answer judge (evaluation/judge.py), on the same provider as llm_provider. Against 45
+    # hand labels, qwen3:8b and qwen3.5:4b both agree on all 45 (98% and 93% before the judge
+    # was asked separately whether the answer answers). qwen3:8b because it isn't the answer
+    # model. Re-run `filings-rag check-judge` before trusting a different judge model or prompt.
+    judge_model: str = field(default_factory=lambda: _env("JUDGE_MODEL", "qwen3:8b"))
 
     # Not recorded with eval runs
     root: Path = PROJECT_ROOT
@@ -98,6 +103,10 @@ class Settings:
     @property
     def eval_path(self) -> Path:
         return self.root / "data" / "eval" / "questions.jsonl"
+
+    @property
+    def judge_labels_path(self) -> Path:
+        return self.root / "data" / "eval" / "judge_labels.jsonl"
 
     @property
     def results_dir(self) -> Path:

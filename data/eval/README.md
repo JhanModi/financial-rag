@@ -2,6 +2,8 @@
 
 `questions.jsonl` is the real eval set: one JSON object per line, written by you.
 `questions.example.jsonl` shows the format with placeholders.
+`judge_labels.jsonl` holds hand grades of real answers, used to check the answer judge (see the
+end of this file).
 
 ## Workflow
 
@@ -68,3 +70,20 @@ The best unanswerable questions look answerable:
   to retrieve.
 - **Include hard ones:** figures that only appear in tables, questions where the year
   matters, and comparisons across companies. Those are what Week 2's experiments will fix.
+
+## Judge labels
+
+`filings-rag eval` grades answers with an LLM judge (`evaluation/judge.py`). A judge is a
+measurement, so `uv run filings-rag check-judge` grades every answer in `judge_labels.jsonl`
+and reports how often it agrees with the hand grade, and which way it's wrong when it isn't.
+Passing a wrong answer is the worse mistake: it inflates accuracy.
+
+Each line is one answer a run produced: `id`, `question`, `reference`, `answer`, `correct`
+(your grade), `note` (why, when it isn't obvious) and `runs`. Grade strictly: every figure
+must match the reference, for the right company and year; an answer that says the
+information isn't there is wrong. Add labels when a new kind of answer shows up, and re-run
+`check-judge` after changing the judge's model or prompt.
+
+`eval` and `grade` copy these grades into the run file as `hand_correct`, next to the judge's
+`correct` (a refusal is wrong by hand too), report accuracy by hand when answers are labelled,
+and print every answer where the two disagree.

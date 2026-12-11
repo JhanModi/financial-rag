@@ -284,3 +284,71 @@ words, or change the decision and say why.
   Amazon, 3 Microsoft, 1 Alphabet, 1 NVIDIA) and 2 Amazon comparisons. Next to look at.
 - **Trade-offs:** about 4 ms more per search and 0.5 s more at load; generation is still over
   99% of the latency. Three settings (`retrieval`, `hybrid_candidates`, `rrf_k`).
+
+### Answer judge: a local LLM, checked against hand grades (2026-12-10)
+- **Problem:** every run so far measured only retrieval. Accuracy was empty, while some
+  errors happen after retrieval works (the right chunk, the wrong year's figure), and grading
+  32 answers by hand after each run doesn't scale.
+- **Options:** rules (normalize numbers and compare); an LLM judge; Claude as the judge (paid).
+- **Choice:** an LLM judge on the local model, comparing each answer with the eval set's
+  reference answer. It sees the question, the reference and the answer, not the excerpts: it
+  grades correctness, not faithfulness. Rules alone can't tell "$10.4 billion" from a wrong
+  figure in prose, or check a comparison's outcome. A refusal of an answerable question is
+  wrong without a model call.
+- **Checked before use:** 45 distinct answers from the four runs, graded by hand
+  (`data/eval/judge_labels.jsonl`, 26 correct, 19 wrong). `filings-rag check-judge`, first
+  with a `{reason, correct}` reply:
+
+  | Judge model | Agreement | kappa | Passed wrong | Failed correct | 45 answers |
+  |---|---|---|---|---|---|
+  | qwen3.5:4b (the answer model) | 93% | 0.86 | 3 | 0 | 52 s |
+  | qwen3:8b | 98% | 0.95 | 1 | 0 | 164 s |
+
+  Every miss was the same: an answer saying "the excerpts don't contain sufficient
+  information" with `refused` false (the answer model didn't flag it), graded correct though
+  the prompt called such answers wrong. qwen3.5:4b passed amzn-2025-fact-01,
+  amzn-2025-table-01 and aapl-2024-fact-01; qwen3:8b passed amzn-2025-table-02 with the
+  reason "The candidate correctly states that the specific amount of accounts payable ... is
+  not provided in the excerpts." It graded the answer as a true statement about the excerpts,
+  not as an answer to the question.
+- **Fix:** the judge now replies `{reason, answers_question, correct}`, and an answer is
+  correct only if both are true. The prompt asks first whether the candidate answers the
+  question at all: an answer saying the excerpts or filings don't contain the information
+  doesn't, even if it adds related figures, because the reference shows the answer exists.
+  Asked on its own, the question gets a plain no; folded into `correct`, it lost to "this
+  answer is accurate about what the excerpts say". Rerun:
+
+  | Judge model | Agreement | kappa | Passed wrong | Failed correct | 45 answers |
+  |---|---|---|---|---|---|
+  | qwen3.5:4b | 100% | 1.00 | 0 | 0 | 55 s |
+  | qwen3:8b | **100%** | **1.00** | 0 | 0 | 165 s |
+
+  No disagreements remain, and none of the 26 correct answers was failed by the stricter
+  rule. qwen3:8b stays the judge (`judge_model`): not the model whose answers it grades,
+  which avoids a model favoring its own answers.
+- **Grading after answering:** qwen3:8b and qwen3.5:4b don't fit on a 6 GB GPU together, so
+  alternating them would reload one model per question. `eval` answers every question first,
+  then grades. `filings-rag grade <run file>` regrades an earlier run without rerunning it.
+- **Hand grades kept beside the judge's:** every answered row of the four runs is labelled,
+  so `grade` writes `hand_correct` next to the judge's `correct` (refusals are wrong by hand
+  too), reports accuracy by hand, and prints each row where the two differ.
+  `judge_labels.jsonl` is unchanged.
+- **Evidence:** the four runs regraded with the fixed judge, judge and hand grades side by
+  side. They agree on all 128 answerable rows (47 answered, 81 refused):
+
+  | Run | Accuracy (judge) | Accuracy (hand) | Before the fix |
+  |---|---|---|---|
+  | baseline | 22% | 22% | 22% |
+  | structured-parser | 19% | 19% | 19% |
+  | sections | 19% | 19% | 19% |
+  | hybrid | 28% | 28% | 31% |
+
+  Only hybrid moved: amzn-2025-table-02 is now wrong. By type, hybrid: facts 67%, tables
+  15%, comparisons 10%. Comparisons retrieve better than they're answered (40% Hit@5, 10%
+  accuracy).
+- **Caveat:** the fix was made after seeing these failures on these 45 labels, so 100% is
+  agreement on the set it was tuned on, not an independent estimate. The prompt change is
+  general (no answer-specific wording), but the real test is new answers: label a sample
+  after the next runs, and add labels for any new kind of answer.
+- **Trade-offs:** about 3.6 s per graded answer, roughly a minute per eval run. Refusals
+  cost nothing.

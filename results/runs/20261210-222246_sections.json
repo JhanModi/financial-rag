@@ -35,8 +35,10 @@
     "hit_at_k": 0.1875,
     "mrr": 0.13020833333333334,
     "evidence_recall": 0.1875,
-    "answer_accuracy": null,
-    "graded": 0,
+    "answer_accuracy": 0.1875,
+    "graded": 32,
+    "hand_accuracy": 0.1875,
+    "hand_graded": 32,
     "correct_refusal_rate": 1.0,
     "false_refusal_rate": 0.65625,
     "p50_latency_ms": 2361,
@@ -51,8 +53,10 @@
       "hit_at_k": 0.0,
       "mrr": 0.0,
       "evidence_recall": 0.0,
-      "answer_accuracy": null,
-      "graded": 0,
+      "answer_accuracy": 0.0,
+      "graded": 10,
+      "hand_accuracy": 0.0,
+      "hand_graded": 10,
       "correct_refusal_rate": null,
       "false_refusal_rate": 0.8,
       "p50_latency_ms": 2119,
@@ -66,8 +70,10 @@
       "hit_at_k": 0.5555555555555556,
       "mrr": 0.42592592592592593,
       "evidence_recall": 0.5555555555555556,
-      "answer_accuracy": null,
-      "graded": 0,
+      "answer_accuracy": 0.5555555555555556,
+      "graded": 9,
+      "hand_accuracy": 0.5555555555555556,
+      "hand_graded": 9,
       "correct_refusal_rate": null,
       "false_refusal_rate": 0.3333333333333333,
       "p50_latency_ms": 2173,
@@ -81,8 +87,10 @@
       "hit_at_k": 0.07692307692307693,
       "mrr": 0.02564102564102564,
       "evidence_recall": 0.07692307692307693,
-      "answer_accuracy": null,
-      "graded": 0,
+      "answer_accuracy": 0.07692307692307693,
+      "graded": 13,
+      "hand_accuracy": 0.07692307692307693,
+      "hand_graded": 13,
       "correct_refusal_rate": null,
       "false_refusal_rate": 0.7692307692307693,
       "p50_latency_ms": 2361,
@@ -98,6 +106,8 @@
       "evidence_recall": null,
       "answer_accuracy": null,
       "graded": 0,
+      "hand_accuracy": null,
+      "hand_graded": 0,
       "correct_refusal_rate": 1.0,
       "false_refusal_rate": null,
       "p50_latency_ms": 2473,
@@ -115,7 +125,7 @@
       "error": null,
       "answer": "The excerpts do not state the number of full-time employees Apple had at the end of fiscal 2024; excerpt 3 only provides an employee count for September 27, 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -130,7 +140,9 @@
       "latency_ms": 7692,
       "input_tokens": 2521,
       "output_tokens": 78,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "aapl-2024-table-01",
@@ -140,7 +152,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Apple's research and development expenses for fiscal 2024. Excerpt 1 and 3 discuss product announcements and segment sales, while Excerpt 2 lists long-lived assets by country; none of them report R&D spending.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -155,7 +167,9 @@
       "latency_ms": 2229,
       "input_tokens": 3016,
       "output_tokens": 79,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "googl-2025-fact-01",
@@ -165,7 +179,7 @@
       "error": null,
       "answer": "As of December 31, 2025, Alphabet had 190,820 employees [3].",
       "refused": false,
-      "correct": null,
+      "correct": true,
       "first_relevant_rank": 3,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -182,7 +196,9 @@
       "latency_ms": 1695,
       "input_tokens": 2166,
       "output_tokens": 58,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer directly addresses the question by providing the number of employees Alphabet had at the end of fiscal 2025, matching the reference answer.",
+      "hand_correct": true
     },
     {
       "id": "aapl-2025-fact-02",
@@ -192,7 +208,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about a court ruling against Apple in the Epic Games case in April 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -207,7 +223,9 @@
       "latency_ms": 1578,
       "input_tokens": 1929,
       "output_tokens": 51,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "aapl-2025-table-01",
@@ -217,7 +235,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about the quantity or value of stock of goods Apple had on its balance sheet at the end of fiscal year 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -232,7 +250,9 @@
       "latency_ms": 2002,
       "input_tokens": 2716,
       "output_tokens": 59,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "aapl-2025-comparison-01",
@@ -242,7 +262,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Apple's R&D spending for fiscal year 2025, nor do they include a direct comparison of R&D expenses between Microsoft and any other company for that period. Excerpt 2 mentions that Microsoft's operating expenses increased by $1.3 billion in fiscal year 2025 but does not specify the amount spent on research and development.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -257,7 +277,9 @@
       "latency_ms": 2642,
       "input_tokens": 2473,
       "output_tokens": 113,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "aapl-2025-comparison-02",
@@ -267,7 +289,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Apple's year-end accounts payable for fiscal years 2024 or 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -282,7 +304,9 @@
       "latency_ms": 1824,
       "input_tokens": 2724,
       "output_tokens": 54,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "googl-2024-fact-01",
@@ -292,7 +316,7 @@
       "error": null,
       "answer": "Google is reported in two segments, Google Services and Google Cloud [2].",
       "refused": false,
-      "correct": null,
+      "correct": true,
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -309,7 +333,9 @@
       "latency_ms": 1735,
       "input_tokens": 2273,
       "output_tokens": 49,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer correctly identifies the two segments as Google Services and Google Cloud, matching the reference answer.",
+      "hand_correct": true
     },
     {
       "id": "googl-2025-table-02",
@@ -319,7 +345,7 @@
       "error": null,
       "answer": "The excerpts do not contain the answer to your question.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -334,7 +360,9 @@
       "latency_ms": 1597,
       "input_tokens": 2387,
       "output_tokens": 36,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "googl-2024-unanswerable-01",
@@ -369,7 +397,7 @@
       "error": null,
       "answer": "As of December 31, 2025, Amazon employed approximately 1,576,000 full-time and part-time employees [1].",
       "refused": false,
-      "correct": null,
+      "correct": true,
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -386,7 +414,9 @@
       "latency_ms": 1954,
       "input_tokens": 2248,
       "output_tokens": 66,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer provides the same figure as the reference answer for the same company and period, confirming the number of employees at Amazon as of the end of 2025.",
+      "hand_correct": true
     },
     {
       "id": "amzn-2024-table-01",
@@ -396,7 +426,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain the specific dollar amount Amazon spent on fulfilling orders in fiscal year 2024. Excerpt 4 mentions that fulfillment costs increased in 2024 compared to the prior year due to increased sales and investments, but it does not state the total cost figure.",
       "refused": false,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -414,7 +444,9 @@
       "latency_ms": 2377,
       "input_tokens": 2299,
       "output_tokens": 91,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer does not provide the specific dollar amount for Amazon's fulfillment costs in FY2024, instead stating that the information is not available in the provided excerpts.",
+      "hand_correct": false
     },
     {
       "id": "amzn-2025-table-01",
@@ -424,7 +456,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain the specific dollar amount for Amazon's technology and infrastructure expense in fiscal year 2025. They describe that these costs include payroll, depreciation, rent, utilities, and investments in initiatives like satellite networks, but they do not state the total figure.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -439,7 +471,9 @@
       "latency_ms": 1937,
       "input_tokens": 1632,
       "output_tokens": 82,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "amzn-2025-table-02",
@@ -449,7 +483,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Amazon's accounts payable owed to suppliers at year-end 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -464,7 +498,9 @@
       "latency_ms": 1757,
       "input_tokens": 2188,
       "output_tokens": 49,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "amzn-2024-table-02",
@@ -474,7 +510,7 @@
       "error": null,
       "answer": "Amazon's total property and equipment, net was $252,665 million as of December 31, 2024 [3].",
       "refused": false,
-      "correct": null,
+      "correct": true,
       "first_relevant_rank": 3,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -491,7 +527,9 @@
       "latency_ms": 2604,
       "input_tokens": 3738,
       "output_tokens": 64,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer directly addresses the question by providing the exact figure and date specified in the reference answer.",
+      "hand_correct": true
     },
     {
       "id": "amzn-2025-comparison-01",
@@ -501,7 +539,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Amazon's inventory balance at the end of 2025 or the change in that balance between 2024 and 2025. Excerpt [1] only states that the inventory valuation allowance was $3.0 billion as of December 31, 2023 and 2024, but does not provide the actual inventory balance figures for either year.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -516,7 +554,9 @@
       "latency_ms": 2878,
       "input_tokens": 2419,
       "output_tokens": 113,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "amzn-2025-comparison-02",
@@ -526,7 +566,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain the answer to this question.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -541,7 +581,9 @@
       "latency_ms": 2011,
       "input_tokens": 2806,
       "output_tokens": 37,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "amzn-2024-comparison-01",
@@ -551,7 +593,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Amazon's goodwill balance or any comparison between Amazon and NVIDIA regarding goodwill.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -566,7 +608,9 @@
       "latency_ms": 1801,
       "input_tokens": 2309,
       "output_tokens": 45,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "amzn-2025-unanswerable-01",
@@ -626,7 +670,7 @@
       "error": null,
       "answer": "Microsoft employed approximately 228,000 people on a full-time basis as of June 30, 2024 [2].",
       "refused": false,
-      "correct": null,
+      "correct": true,
       "first_relevant_rank": 2,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -643,7 +687,9 @@
       "latency_ms": 2457,
       "input_tokens": 2715,
       "output_tokens": 63,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer directly addresses the question by providing the same figure as the reference answer for the same company and period.",
+      "hand_correct": true
     },
     {
       "id": "msft-2025-fact-01",
@@ -653,7 +699,7 @@
       "error": null,
       "answer": "Microsoft's Xbox hardware revenue decreased by 25% in fiscal year 2025, driven by a lower volume of consoles sold [1].",
       "refused": false,
-      "correct": null,
+      "correct": true,
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -670,7 +716,9 @@
       "latency_ms": 2340,
       "input_tokens": 2473,
       "output_tokens": 62,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer directly addresses the question by explaining the 25% decrease in Xbox hardware revenue and attributes it to lower console sales, matching the reference answer.",
+      "hand_correct": true
     },
     {
       "id": "msft-2024-table-01",
@@ -680,7 +728,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Microsoft's Research and Development (R&D) expense for fiscal year 2024.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -695,7 +743,9 @@
       "latency_ms": 2387,
       "input_tokens": 2889,
       "output_tokens": 52,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "msft-2025-table-01",
@@ -705,7 +755,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Microsoft's interest expense for fiscal year 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -720,7 +770,9 @@
       "latency_ms": 2404,
       "input_tokens": 3039,
       "output_tokens": 46,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "msft-2025-table-02",
@@ -730,7 +782,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Microsoft's accounts payable balance as of June 30, 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -745,7 +797,9 @@
       "latency_ms": 2361,
       "input_tokens": 3043,
       "output_tokens": 51,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "msft-2024-table-02",
@@ -755,7 +809,7 @@
       "error": null,
       "answer": "Microsoft's Intelligent Cloud segment reported an operating income of $37,813 million in fiscal year 2024 [1].",
       "refused": false,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -772,7 +826,9 @@
       "latency_ms": 2547,
       "input_tokens": 2700,
       "output_tokens": 60,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer provides a figure for Microsoft's Intelligent Cloud segment operating income for FY2024, but it does not match the reference answer's figure.",
+      "hand_correct": false
     },
     {
       "id": "msft-2025-comparison-02",
@@ -782,7 +838,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about the goodwill balances for either Microsoft or Alphabet at the end of fiscal year 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -797,7 +853,9 @@
       "latency_ms": 2119,
       "input_tokens": 2146,
       "output_tokens": 53,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "msft-2024-comparison-01",
@@ -807,7 +865,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about who spent more on sales and marketing in fiscal year 2024 for Microsoft or Amazon.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -822,7 +880,9 @@
       "latency_ms": 2517,
       "input_tokens": 2789,
       "output_tokens": 53,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "msft-2025-unanswerable-01",
@@ -882,7 +942,7 @@
       "error": null,
       "answer": "The excerpts do not state how many countries NVIDIA had staff in at the end of fiscal year 2024.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -897,7 +957,9 @@
       "latency_ms": 2173,
       "input_tokens": 2075,
       "output_tokens": 46,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2025-fact-01",
@@ -907,7 +969,7 @@
       "error": null,
       "answer": "As of the end of fiscal year 2025, NVIDIA's global workforce consisted of 78% male employees, 21% female employees, and 1% not declared [3].",
       "refused": false,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -924,7 +986,9 @@
       "latency_ms": 2620,
       "input_tokens": 2248,
       "output_tokens": 73,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer provides demographic data rather than the total workforce size, which is what the question asks.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2024-table-01",
@@ -934,7 +998,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain the specific revenue figure for NVIDIA's gaming market platform in fiscal year 2024. Excerpt [1] mentions that gaming reached a milestone of 500 AI-powered RTX games and applications but does not state the total revenue generated from this segment.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -949,7 +1013,9 @@
       "latency_ms": 2649,
       "input_tokens": 2077,
       "output_tokens": 82,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2025-table-01",
@@ -959,7 +1025,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain the amount of revenue NVIDIA received from its automotive segment in fiscal year 2025.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -974,7 +1040,9 @@
       "latency_ms": 2260,
       "input_tokens": 2209,
       "output_tokens": 50,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2025-comparison-01",
@@ -984,7 +1052,7 @@
       "error": null,
       "answer": "NVIDIA's inventory balance rose by $1,689 million between fiscal years 2024 and 2025, increasing from $1,719 million to $3,408 million [1].",
       "refused": false,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -1001,7 +1069,9 @@
       "latency_ms": 2770,
       "input_tokens": 2251,
       "output_tokens": 80,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer provides a different amount for the increase and different figures for the inventory balances compared to the reference answer.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2025-comparison-02",
@@ -1011,7 +1081,7 @@
       "error": null,
       "answer": "The provided excerpts do not contain information about Microsoft's R&D expenses for fiscal year 2025, so it is impossible to determine which company had higher R&D spending based on the available text.",
       "refused": true,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -1026,7 +1096,9 @@
       "latency_ms": 1860,
       "input_tokens": 2232,
       "output_tokens": 64,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "Refused a question the filings answer.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2025-comparison-03",
@@ -1036,7 +1108,7 @@
       "error": null,
       "answer": "NVIDIA's Data Center revenue increased by $48,481 million (from $32,972 million in FY2024 to $81,453 million in FY2025), representing a 147% year-over-year growth driven primarily by demand for its Hopper computing platform used in large language models and generative AI applications [1].",
       "refused": false,
-      "correct": null,
+      "correct": false,
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -1053,7 +1125,9 @@
       "latency_ms": 3412,
       "input_tokens": 2117,
       "output_tokens": 113,
-      "failure_type": null
+      "failure_type": null,
+      "judge_reason": "The candidate answer provides the change in NVIDIA’s Data Center revenue from FY2024 to FY2025, including the absolute increase and the percentage growth, but with different figures than the reference answer.",
+      "hand_correct": false
     },
     {
       "id": "nvda-2025-unanswerable-01",
@@ -1155,5 +1229,6 @@
       "output_tokens": 47,
       "failure_type": null
     }
-  ]
+  ],
+  "graded_by": "qwen3:8b"
 }
