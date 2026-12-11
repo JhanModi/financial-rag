@@ -30,7 +30,7 @@ class Settings:
 
     # Parsing: "structured" (tables row by row with column labels, page headers and footers
     # removed) or "basic" (the first version, kept so you can measure the difference).
-    parser: str = "basic"
+    parser: str = "structured"
 
     # Chunking and retrieval: the baseline values you'll experiment with.
     # chunker: "fixed" (plain character windows), "sentences" (never cuts a sentence or table

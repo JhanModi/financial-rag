@@ -206,3 +206,17 @@ words, or change the decision and say why.
 - **No chunks, no call:** an empty retrieval returns a refusal without calling the model.
 - **Refusals cite nothing:** small models listed every excerpt when refusing, so the code
   clears citations on a refusal, and the prompt asks for an empty `cited_sources` too.
+
+### Eval: the structured parser alone made retrieval worse (2026-12-10)
+- **Change:** `parser = "structured"`, everything else as the baseline (fixed 1500-character
+  chunks, dense top-5, qwen3.5:4b).
+- **Evidence:** dev split, 41 questions. Hit@5 34% → 16%, MRR 0.16 → 0.12, evidence recall
+  31% → 16%. Tables 23% → 8%, comparisons 30% → 0%. It lost 6 hits and gained none.
+- **Why:** each table cell now repeats its column label ("Year Ended Jan 26, 2025 ($ in
+  millions): $81,453"), and fixed windows still cut tables mid-row. Many chunks become runs of
+  dates and dollar figures without row names, which look alike to the embedding model, so they
+  surface for unrelated questions: NVIDIA's stock-performance table came up for 7 of the 41
+  questions, a Microsoft revenue table for 9.
+- **Decision:** keep the structured parser for now and test it with section chunking, which
+  never cuts a table row. The parser was built for that pairing; this run shows it doesn't
+  help alone.

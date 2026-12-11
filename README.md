@@ -14,6 +14,7 @@ made things worse.*
 | Run | Change | Hit@5 | MRR | Evidence recall | Accuracy | Correct refusals | False refusals | p50 latency |
 |---|---|---|---|---|---|---|---|---|
 | baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | – | 100% | 69% | 2.4 s |
+| structured-parser | structured parser (labelled table rows, no page headers), still fixed chunks | 16% | 0.12 | 16% | – | 100% | 72% | 2.4 s |
 
 Accuracy stays empty until the answer judge exists (Week 2).
 
