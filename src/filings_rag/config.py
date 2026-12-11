@@ -30,12 +30,12 @@ class Settings:
 
     # Parsing: "structured" (tables row by row with column labels, page headers and footers
     # removed) or "basic" (the first version, kept so you can measure the difference).
-    parser: str = "structured"
+    parser: str = "basic"
 
     # Chunking and retrieval: the baseline values you'll experiment with.
     # chunker: "fixed" (plain character windows), "sentences" (never cuts a sentence or table
     # row) or "sections" (the same, never crossing a 10-K Item, with chunk.section set).
-    chunker: str = "sections"
+    chunker: str = "fixed"
     # Characters. bge-small reads at most 512 tokens and silently drops the rest. Numbers cost
     # extra tokens, so 2000-character chunks overflowed about 1 time in 5. At 1500, 0.7% do.
     chunk_size: int = 1500

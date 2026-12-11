@@ -1,6 +1,5 @@
 import pytest
 
-from filings_rag.config import get_settings
 from filings_rag.ingest.parse import (
     COVER,
     get_parser,
@@ -193,8 +192,8 @@ def test_split_sections_without_headings_returns_the_whole_text():
 # --- choosing a parser -------------------------------------------------------------------------
 
 
-def test_structured_parser_is_the_default():
-    assert get_settings().parser == "structured"
+def test_parsers_are_chosen_by_name():
+    # config.parser is an experiment knob (the baseline runs "basic"), so no default is pinned.
     assert get_parser("structured") is html_to_text
     assert get_parser("basic") is html_to_text_basic
 

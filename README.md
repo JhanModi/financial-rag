@@ -13,9 +13,12 @@ made things worse.*
 
 | Run | Change | Hit@5 | MRR | Evidence recall | Accuracy | Correct refusals | False refusals | p50 latency |
 |---|---|---|---|---|---|---|---|---|
-| baseline | fixed 2,000-character chunks, dense retrieval | | | | | | | |
+| baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | – | 100% | 69% | 2.4 s |
 
-**Eval set:** *N* questions (fact / table / comparison / unanswerable), 30% held out.
+Accuracy stays empty until the answer judge exists (Week 2).
+
+**Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
+(41 dev, 23 holdout). Scores above are on the dev split.
 **Final holdout score:** *TODO, scored once at the end.*
 
 What the metrics mean:
