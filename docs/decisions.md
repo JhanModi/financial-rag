@@ -398,3 +398,62 @@ words, or change the decision and say why.
   cross-encoder reorders the ~100 hybrid candidates before the top 5 is taken. Then
   per-company sub-queries for comparisons (4 misses plus 5 ranking failures). Raising
   `top_k` to 10 would catch only 5 of the 15 and double the context for a 4B model.
+
+### Retrieval: a cross-encoder reranks the top 20 hybrid candidates (2026-12-11)
+- **Problem:** in the hybrid run, 15 of 23 wrong answers had their evidence among the
+  candidates, below the top 5. Dense and BM25 each score the question and the chunk
+  separately; neither checks that a chunk is about the company, year and line item asked.
+- **Options:** raise `top_k` (10 would catch 5 of the 15, and double the context for a 4B
+  model); an LLM reranker (the GPU holds the answer model, and one call per candidate is
+  slow); a cross-encoder, which reads question and chunk together and scores the pair.
+- **Choice:** a cross-encoder through fastembed (ONNX, on the CPU), over the first
+  `rerank_candidates` of the fused list, reading the same source label and text as BM25. Ties
+  keep the first stage's order. Off with `reranker = ""`.
+- **Picked on retrieval alone** (32 answerable dev questions, no answer model; hybrid is 38%
+  Hit@5, MRR 0.25). Five models, each reranking 50 candidates:
+
+  | Reranker | Size | Hit@5 | MRR | Rerank p50 |
+  |---|---|---|---|---|
+  | ms-marco-MiniLM-L-6-v2 | 0.08 GB | 38% | 0.20 | 3.9 s |
+  | ms-marco-MiniLM-L-12-v2 | 0.12 GB | 44% | 0.25 | 7.5 s |
+  | **jina-reranker-v1-tiny-en** | 0.13 GB | **53%** | 0.36 | **3.0 s** |
+  | jina-reranker-v1-turbo-en | 0.15 GB | 50% | 0.38 | 4.5 s |
+  | bge-reranker-base | 1.04 GB | 53% | 0.39 | 18.4 s |
+
+  Then jina-tiny's candidate count: 10 gave 44% (0.5 s), 20 gave 50% (1.1 s), 30 gave 47%
+  (1.8 s), 50 gave 53% (3.0 s), 100 gave 53% (6.6 s). One question is 3 points, so 20, 30
+  and 50 are within noise of each other (30 scored below 20). jina-tiny over 20: one question
+  short of the best, at a third of the time. The MS MARCO models, trained on web search,
+  barely helped.
+- **Evidence** (the eval run; hybrid -> rerank):
+
+  | | Hit@5 | MRR | Recall | Accuracy (judge) | By hand | Correct refusals | False refusals | p50 | p95 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | hybrid | 38% | 0.25 | 33% | 28% | 28% | 100% | 47% | 2.3 s | 3.4 s |
+  | rerank | **50%** | **0.38** | **48%** | **47%** | **50%** | 89% | 41% | 3.4 s | 4.7 s |
+
+  By type, Hit@5 and accuracy by hand: facts 67% / 67% -> 100% / 100%; tables 15% / 15% ->
+  31% / 38%; comparisons 40% / 10% -> 30% / 20%. Hit@5 matched the retrieval-only check
+  (50%). By hand, 7 answers became right and none became wrong. One of the 7,
+  amzn-2024-table-02, had its evidence at rank 1 both times; the model read the right column
+  this time, so count it as luck, not reranking.
+- **Failure tags** (in the run file): ranking 15 -> 8, retrieval miss 7 -> 7, generation 1 -> 1.
+  Of the 8 ranking failures left, 7 never reached the 20 candidates; one was reranked 7th.
+- **Comparisons got worse at retrieval** (Hit@5 40% -> 30%). The reranker fills the top 5
+  with the company that matches best: for "NVIDIA or Microsoft?" it moved Microsoft's R&D
+  from 2nd to 10th, behind more Microsoft chunks. Reranking can't fix this; per-company
+  sub-queries can.
+- **The judge on new answers:** 14 answers had no hand label; graded by hand and added to
+  `judge_labels.jsonl` (now 59). The judge agreed on 13. It failed "Data Center revenue
+  increased by 142%", which is the reference's change (47,525 to 115,186) as a percentage.
+  Failing a right answer is the safer mistake, and changing the prompt for one answer is how a
+  judge overfits, so it stays as is.
+- **The lost correct refusal is a flag:** for "What did Microsoft pay for Nintendo?" the
+  answer says Microsoft didn't acquire Nintendo, but doesn't set `refused`, so it counts as
+  answered. The premise is rejected correctly. A fix belongs to generation, not reranking:
+  ask the model to set `refused` when the premise is false.
+- **Trade-offs:** about 1.1 s more per question, all on the CPU (the GPU stays free for the
+  answer model); a 0.13 GB download on first use. Two settings (`reranker`,
+  `rerank_candidates`).
+- **Next:** per-company sub-queries for comparisons: 8 of 10 still wrong, including 4 of
+  the 7 retrieval misses.

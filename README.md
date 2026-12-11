@@ -17,11 +17,14 @@ made things worse.*
 | structured-parser | structured parser (labelled table rows, no page headers), still fixed chunks | 16% | 0.12 | 16% | 19% | 100% | 72% | 2.4 s |
 | sections | + section chunking (whole sentences and table rows, never crossing an Item) | 19% | 0.13 | 19% | 19% | 100% | 66% | 2.4 s |
 | hybrid | + hybrid search: dense and BM25 (over source label and text), reciprocal rank fusion | 38% | 0.25 | 33% | 28% | 100% | 47% | 2.3 s |
+| rerank | + reranking: a cross-encoder (jina-reranker-v1-tiny-en, CPU) rescores the top 20 hybrid candidates | 50% | 0.38 | 48% | 47% | 89% | 41% | 3.4 s |
 
-Accuracy is graded by the answer judge (qwen3:8b, local). It agrees with the hand grades on all
-45 labelled answers, and so on every answer in these four runs, which were all graded by hand
-too (`hand_correct` in each run file). The judge was fixed on those same labels, so new answers
-need fresh hand checks.
+Accuracy is graded by the answer judge (qwen3:8b, local). Every answer in these runs is also
+graded by hand (`hand_correct` in each run file). The judge agrees with the hand grades on all of
+the first four runs, the 45 answers it was fixed on. On the 14 new answers of the rerank run it
+agreed on 13: it failed "increased by 142%" for giving a percentage, so rerank is 50% by hand.
+The one correct refusal lost in rerank is a flag, not a hallucination: the answer says Microsoft
+didn't acquire Nintendo but doesn't mark itself a refusal.
 
 **Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
 (41 dev, 23 holdout). Scores above are on the dev split.
@@ -47,10 +50,11 @@ comparisons span companies, and years matter.*
 ```
 EDGAR -> download -> HTML -> parse -> text -> chunk -> embed -> Qdrant
                                                                   |
-question -> embed -> top-k chunks -> numbered excerpts -> LLM -> answer + [n] citations, or refusal
+question -> dense top 50 + BM25 top 50 -> fuse (RRF) -> rerank top 20 (cross-encoder) -> top 5
+         -> numbered excerpts -> LLM -> answer + [n] citations, or refusal
 ```
 
-*TODO: update this as the design changes (hybrid search, reranking, query decomposition).*
+*TODO: update this as the design changes (query decomposition).*
 
 ## What I tried
 
@@ -59,20 +63,23 @@ what you learned. The experiments that didn't work belong here too.*
 
 ## Failure analysis
 
-From the hybrid run: 23 wrong answers out of 32 answerable dev questions, each tagged by the
-first pipeline stage that lost the evidence (`failure_type` and `failure_note` in its run file).
+Wrong answers out of 32 answerable dev questions, each tagged by the first pipeline stage that
+lost the evidence (`failure_type` and `failure_note` in each run file).
 
-| Failure type | Count | Example |
-|---|---|---|
-| Ranking: among the hybrid candidates (top 50 of each list), below the top 5 | 15 | nvda-2025-fact-01: NVIDIA's headcount at fused rank 15 |
-| Retrieval miss: in neither top-50 list | 7 | amzn-2025-comparison-02: "AWS or Google Cloud?" retrieved five Alphabet chunks |
-| Generation: retrieved, then misread | 1 | amzn-2024-table-02: balance sheet at rank 1, read the 2025 column for a 2024 question |
-| Parsing | 0 | every evidence quote is in some chunk |
-| Bad label | 0 | |
+| Failure type | hybrid | rerank | Example |
+|---|---|---|---|
+| Ranking: among the hybrid candidates (top 50 of each list), below the top 5 | 15 | 8 | googl-2025-table-02: the FY2025 balance sheet at fused rank 39, never reaching the reranker's 20 |
+| Retrieval miss: in neither top-50 list | 7 | 7 | amzn-2025-comparison-02: "AWS or Google Cloud?" retrieved only Alphabet chunks |
+| Generation: retrieved, then misread | 1 | 1 | msft-2024-comparison-01: both companies retrieved; used Microsoft's FY2025 figure for FY2024 |
+| Parsing | 0 | 0 | every evidence quote is in some chunk |
+| Bad label | 0 | 0 | |
+| **Wrong in total** | **23** | **16** | |
 
-Ranking is the main failure, and comparisons fail most (9 of 10), often because one company fills
-the top 5. When the evidence isn't retrieved, the model mostly refuses, so most false
-refusals are right given what it saw. Details in `docs/decisions.md`.
+Reranking fixed most of the ranking failures it could see. Of the 8 left, 7 never reached its 20
+candidates. Comparisons now fail most (8 of 10 wrong): often one company fills the top 5, which
+reranking makes worse. The 7 retrieval misses are untouched: 4 comparisons and 3 paraphrases
+("stock of goods" for inventories). When the evidence isn't retrieved, the model mostly refuses,
+so most false refusals are right given what it saw. Details in `docs/decisions.md`.
 
 ## Limitations
 
@@ -126,7 +133,8 @@ src/filings_rag/
   ingest/            download.py (EDGAR), parse.py (HTML to text, sections), build.py (glue)
   chunking.py        three chunkers: fixed windows, sentences, sections
   indexing.py        embed chunks (bge-small), store in Qdrant (local, data/index/)
-  retrieval.py       dense, BM25 or hybrid search (reciprocal rank fusion), set by `retrieval`
+  retrieval.py       dense, BM25 or hybrid search (reciprocal rank fusion), set by `retrieval`,
+                     then cross-encoder reranking, set by `reranker`
   bm25.py            keyword search: tokenizer and Okapi BM25 inverted index, plain Python
   generation.py      prompt with numbered excerpts, cited answer or refusal
   llm.py             one structured call to Ollama (local, free) or Claude (paid API)

@@ -9,14 +9,21 @@ Three modes, chosen by `retrieval` in config.py:
     `hybrid_candidates`, and a chunk scores 1 / (rrf_k + rank) in each list it appears in. Ranks
     are comparable where cosine and BM25 scores aren't, and a chunk both modes like wins.
 
-Week 2 ideas still open, one change per eval run:
-  - Reranking: retrieve 20-50 candidates, rescore them with a cross-encoder, keep the top k.
+Any mode can be followed by reranking (`reranker` in config.py): take the mode's top
+`rerank_candidates`, score each against the question with a cross-encoder, keep the best k.
+An embedding model encodes question and chunk separately and compares two vectors; a
+cross-encoder reads them together, so it can check that the chunk is about the company, year
+and line item asked. Too slow to run over every chunk, so it only reorders the candidates.
+
+Week 2 idea still open, one change per eval run:
   - Metadata filters: detect the company and year in the question, and search only those.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
+from typing import Any, Protocol
 
 from filings_rag.bm25 import BM25Index
 from filings_rag.config import Settings
@@ -27,6 +34,19 @@ from filings_rag.schema import Chunk, RetrievedChunk
 RETRIEVAL_MODES = ("dense", "bm25", "hybrid")
 
 
+class Reranker(Protocol):
+    """What reranking needs from a cross-encoder. fastembed's TextCrossEncoder fits."""
+
+    def rerank(self, query: str, documents: Iterable[str], **kwargs: Any) -> Iterable[float]: ...
+
+
+def load_reranker(settings: Settings) -> Reranker:
+    from fastembed.rerank.cross_encoder import TextCrossEncoder  # slow import, as for embeddings
+
+    # The first call downloads the model into data/models/. It runs on the CPU.
+    return TextCrossEncoder(settings.reranker, cache_dir=str(settings.models_dir))
+
+
 class Retriever:
     """Loads the embedding model and opens the index once, then serves many searches.
 
@@ -34,7 +54,12 @@ class Retriever:
     (or use it in a `with` block) before rebuilding the index from the same program.
     """
 
-    def __init__(self, settings: Settings, embedder: Embedder | None = None):
+    def __init__(
+        self,
+        settings: Settings,
+        embedder: Embedder | None = None,
+        reranker: Reranker | None = None,
+    ):
         if settings.retrieval not in RETRIEVAL_MODES:
             raise ValueError(
                 f"retrieval must be one of {', '.join(RETRIEVAL_MODES)}, got {settings.retrieval!r}"
@@ -49,6 +74,9 @@ class Retriever:
             # Read from the index itself, so keyword and dense search see the same chunks.
             self.chunks = self._all_chunks()
             self.keywords = BM25Index([keyword_text(chunk) for chunk in self.chunks])
+        self.reranker: Reranker | None = None
+        if settings.reranker:
+            self.reranker = reranker or load_reranker(settings)
 
     def search(self, query: str, k: int) -> list[RetrievedChunk]:
         """The k most relevant chunks for `query`, best first."""
@@ -56,6 +84,13 @@ class Retriever:
             raise ValueError("The query is empty.")
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}.")
+        if self.reranker is None:
+            return self._first_stage(query, k)
+        candidates = self._first_stage(query, max(k, self.settings.rerank_candidates))
+        return self._rerank(query, candidates, k)
+
+    def _first_stage(self, query: str, k: int) -> list[RetrievedChunk]:
+        """The k best chunks by the retrieval mode alone."""
         if self.settings.retrieval == "dense":
             return self._dense(query, k)
         if self.settings.retrieval == "bm25":
@@ -67,6 +102,15 @@ class Retriever:
         )
         chunks = {r.chunk.id: r.chunk for r in dense + keyword}
         return [RetrievedChunk(chunk=chunks[cid], score=score) for cid, score in fused[:k]]
+
+    def _rerank(self, query: str, candidates: list[RetrievedChunk], k: int) -> list[RetrievedChunk]:
+        """Rescore the candidates with the cross-encoder, which reads the same source label and
+        text as BM25, and keep the k best. Ties keep the first stage's order."""
+        assert self.reranker is not None
+        texts = [keyword_text(candidate.chunk) for candidate in candidates]
+        scores = [float(score) for score in self.reranker.rerank(query, texts)]
+        order = sorted(range(len(candidates)), key=lambda i: scores[i], reverse=True)
+        return [RetrievedChunk(chunk=candidates[i].chunk, score=scores[i]) for i in order[:k]]
 
     def _dense(self, query: str, k: int) -> list[RetrievedChunk]:
         [vector] = self.embedder.query_embed(query)
@@ -103,7 +147,7 @@ class Retriever:
 
 
 def keyword_text(chunk: Chunk) -> str:
-    """What BM25 indexes: the chunk's source label, then its text.
+    """What BM25 indexes and the reranker reads: the chunk's source label, then its text.
 
     A filing calls itself "the Company" or "we", so most chunks never name their company or
     fiscal year. Without the label, "Apple's R&D in fiscal 2024" would match every company's

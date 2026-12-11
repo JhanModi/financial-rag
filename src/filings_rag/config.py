@@ -46,6 +46,12 @@ class Settings:
     retrieval: str = "hybrid"
     hybrid_candidates: int = 50  # chunks each mode contributes to the fusion
     rrf_k: int = 60  # fusion constant: 1 / (rrf_k + rank) per list
+    # reranker: a cross-encoder (fastembed, on the CPU) that rescores the first
+    # `rerank_candidates` results of the retrieval mode before the top_k are kept, or "" for
+    # none. Needs no rebuild. jina-tiny over 20 candidates: Hit@5 within one dev question of
+    # 50 candidates or of bge-reranker-base, at about 1 s instead of 3 s or 18 s.
+    reranker: str = "jinaai/jina-reranker-v1-tiny-en"
+    rerank_candidates: int = 20
     collection_name: str = "filings"
 
     # Models
@@ -67,10 +73,11 @@ class Settings:
 
     # Evaluation
     holdout_fraction: float = 0.3
-    # The answer judge (evaluation/judge.py), on the same provider as llm_provider. Against 45
-    # hand labels, qwen3:8b and qwen3.5:4b both agree on all 45 (98% and 93% before the judge
-    # was asked separately whether the answer answers). qwen3:8b because it isn't the answer
-    # model. Re-run `filings-rag check-judge` before trusting a different judge model or prompt.
+    # The answer judge (evaluation/judge.py), on the same provider as llm_provider. qwen3:8b
+    # and qwen3.5:4b both agree with the first 45 hand labels (98% and 93% before the judge was
+    # asked separately whether the answer answers); qwen3:8b then agreed on 13 of 14 new answers.
+    # qwen3:8b because it isn't the answer model. Re-run `filings-rag check-judge` before
+    # trusting a different judge model or prompt.
     judge_model: str = field(default_factory=lambda: _env("JUDGE_MODEL", "qwen3:8b"))
 
     # Not recorded with eval runs

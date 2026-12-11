@@ -29,4 +29,5 @@ def embedder():
 
 @pytest.fixture
 def settings(tmp_path):
-    return get_settings(root=tmp_path)
+    # No reranker: it's a real model download. The reranking tests turn on a fake one.
+    return get_settings(root=tmp_path, reranker="")

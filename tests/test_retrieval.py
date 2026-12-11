@@ -138,3 +138,59 @@ def test_fusion_ties_go_to_the_first_ranking():
         "dense",
         "keyword",
     ]
+
+
+# --- reranking ---------------------------------------------------------------------------------
+
+
+class FakeReranker:
+    """Scores 1.0 for a text containing `prefers`, else 0.0, and records what it read."""
+
+    def __init__(self, prefers=None):
+        self.prefers, self.calls = prefers, []
+
+    def rerank(self, query, documents, **kwargs):
+        documents = list(documents)
+        self.calls.append((query, documents))
+        return [float(bool(self.prefers) and self.prefers in text) for text in documents]
+
+
+def reranked(settings, **overrides):
+    return replace(settings, retrieval="dense", reranker="fake", **overrides)
+
+
+def test_the_reranker_reorders_the_candidates_and_keeps_k(filings, embedder):
+    reranker = FakeReranker(prefers="Inventories")
+    with Retriever(reranked(filings, rerank_candidates=4), embedder, reranker) as retriever:
+        results = retriever.search("a question", k=2)
+    assert [r.chunk.id for r in results][0] == "AAPL_2024_00002"
+    assert [r.score for r in results] == [1.0, 0.0]
+    [(query, texts)] = reranker.calls
+    assert query == "a question"
+    assert sorted(texts) == sorted(keyword_text(chunk) for chunk in FILING_CHUNKS)
+
+
+def test_reranking_ties_keep_the_first_stage_order(filings, embedder):
+    with Retriever(replace(filings, retrieval="dense"), embedder) as retriever:
+        plain = [r.chunk.id for r in retriever.search("a question", k=3)]
+    with Retriever(reranked(filings), embedder, FakeReranker()) as retriever:
+        assert [r.chunk.id for r in retriever.search("a question", k=3)] == plain
+
+
+def test_the_reranker_reads_at_least_k_candidates(filings, embedder):
+    reranker = FakeReranker()
+    with Retriever(reranked(filings, rerank_candidates=1), embedder, reranker) as retriever:
+        assert len(retriever.search("a question", k=3)) == 3
+    assert len(reranker.calls[0][1]) == 3
+
+
+def test_no_reranker_is_loaded_unless_configured(filings, embedder, monkeypatch):
+    loaded = []
+    monkeypatch.setattr(
+        "filings_rag.retrieval.load_reranker", lambda s: loaded.append(s.reranker) or FakeReranker()
+    )
+    with Retriever(replace(filings, retrieval="dense"), embedder) as retriever:
+        assert retriever.reranker is None
+    with Retriever(reranked(filings), embedder):
+        pass
+    assert loaded == ["fake"]
