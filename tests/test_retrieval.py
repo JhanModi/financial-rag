@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from filings_rag.indexing import BUILD_SETTINGS, build_index
-from filings_rag.retrieval import Retriever
+from filings_rag.retrieval import Retriever, keyword_text, reciprocal_rank_fusion
 from filings_rag.schema import Chunk
 
 CHUNKS = [
@@ -21,8 +21,9 @@ CHUNKS = [
 
 @pytest.fixture
 def indexed(settings, embedder):
+    """An index of CHUNKS, searched in dense mode (the hybrid tests below set their own)."""
     build_index(CHUNKS, settings, embedder)
-    return settings
+    return replace(settings, retrieval="dense")
 
 
 def test_a_chunks_own_text_finds_that_chunk_first(indexed, embedder):
@@ -73,3 +74,67 @@ def test_closing_frees_the_index_for_a_rebuild(indexed, embedder):
     build_index(CHUNKS[:3], indexed, embedder)
     with Retriever(indexed, embedder) as retriever:
         assert len(retriever.search("a question", k=10)) == 3
+
+
+# --- keyword and hybrid search -----------------------------------------------------------------
+
+FILING_CHUNKS = [
+    Chunk("AAPL_2024_00001", "AAPL", 2024, "Research and development | 2024: $31,370", "Item 8"),
+    Chunk("MSFT_2024_00001", "MSFT", 2024, "Research and development | 2024: $29,510", "Item 8"),
+    Chunk("AAPL_2024_00002", "AAPL", 2024, "Inventories | 2024: $7,286", "Item 8"),
+    Chunk("AAPL_2024_00003", "AAPL", 2024, "The Company designs smartphones.", "Item 1"),
+]
+
+
+@pytest.fixture
+def filings(settings, embedder):
+    build_index(FILING_CHUNKS, settings, embedder)
+    return settings
+
+
+def test_keyword_text_starts_with_the_source_label():
+    assert keyword_text(FILING_CHUNKS[0]) == (
+        "Apple (AAPL) 10-K, fiscal year 2024, Item 8\nResearch and development | 2024: $31,370"
+    )
+
+
+def test_bm25_mode_matches_words_and_the_source_label(filings, embedder):
+    with Retriever(replace(filings, retrieval="bm25"), embedder) as retriever:
+        results = retriever.search("Apple research and development in fiscal 2024", k=4)
+    # Both R&D rows match the words, but only Apple's label says "Apple".
+    assert [r.chunk.id for r in results[:2]] == ["AAPL_2024_00001", "MSFT_2024_00001"]
+    assert results[0].chunk == FILING_CHUNKS[0]
+
+
+def test_bm25_mode_returns_nothing_when_no_word_matches(filings, embedder):
+    with Retriever(replace(filings, retrieval="bm25"), embedder) as retriever:
+        assert retriever.search("zebra", k=3) == []
+
+
+def test_hybrid_puts_a_chunk_both_modes_rank_first_on_top(filings, embedder):
+    # The fake embedder gives a chunk's own text a perfect dense match, and BM25 ranks it first
+    # too, so it scores 1/61 from each list.
+    with Retriever(replace(filings, retrieval="hybrid"), embedder) as retriever:
+        results = retriever.search(FILING_CHUNKS[2].text, k=3)
+    assert results[0].chunk == FILING_CHUNKS[2]
+    assert results[0].score == pytest.approx(2 / 61)
+    assert len({r.chunk.id for r in results}) == 3
+    assert [r.score for r in results] == sorted((r.score for r in results), reverse=True)
+
+
+def test_unknown_retrieval_mode_is_an_error(indexed, embedder):
+    with pytest.raises(ValueError, match="dense, bm25, hybrid"):
+        Retriever(replace(indexed, retrieval="fancy"), embedder)
+
+
+def test_fusion_rewards_appearing_in_both_lists():
+    fused = reciprocal_rank_fusion([["a", "b", "c"], ["c", "d"]], k=60)
+    assert [item for item, _ in fused] == ["c", "a", "b", "d"]
+    assert dict(fused)["c"] == pytest.approx(1 / 63 + 1 / 61)
+
+
+def test_fusion_ties_go_to_the_first_ranking():
+    assert [item for item, _ in reciprocal_rank_fusion([["dense"], ["keyword"]])] == [
+        "dense",
+        "keyword",
+    ]

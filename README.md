@@ -16,6 +16,7 @@ made things worse.*
 | baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | – | 100% | 69% | 2.4 s |
 | structured-parser | structured parser (labelled table rows, no page headers), still fixed chunks | 16% | 0.12 | 16% | – | 100% | 72% | 2.4 s |
 | sections | + section chunking (whole sentences and table rows, never crossing an Item) | 19% | 0.13 | 19% | – | 100% | 66% | 2.4 s |
+| hybrid | + hybrid search: dense and BM25 (over source label and text), reciprocal rank fusion | 38% | 0.25 | 33% | – | 100% | 47% | 2.3 s |
 
 Accuracy stays empty until the answer judge exists (Week 2).
 
@@ -106,7 +107,8 @@ src/filings_rag/
   ingest/            download.py (EDGAR), parse.py (HTML to text, sections), build.py (glue)
   chunking.py        three chunkers: fixed windows, sentences, sections
   indexing.py        embed chunks (bge-small), store in Qdrant (local, data/index/)
-  retrieval.py       dense search: embed the question, closest chunks from Qdrant
+  retrieval.py       dense, BM25 or hybrid search (reciprocal rank fusion), set by `retrieval`
+  bm25.py            keyword search: tokenizer and Okapi BM25 inverted index, plain Python
   generation.py      prompt with numbered excerpts, cited answer or refusal
   llm.py             one structured call to Ollama (local, free) or Claude (paid API)
   pipeline.py        retrieve, then generate

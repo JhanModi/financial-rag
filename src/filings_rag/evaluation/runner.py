@@ -107,6 +107,7 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
         "cited": answer.cited_chunk_ids,
         "dropped_citations": answer.dropped_citations,  # excerpt numbers the model invented
         "latency_ms": round(result.total_ms),
+        "retrieval_ms": round(result.retrieval_ms, 1),  # search alone, without the model call
         "input_tokens": answer.input_tokens,
         "output_tokens": answer.output_tokens,
         "failure_type": None,  # fill in by hand for wrong answers: one of FAILURE_TYPES

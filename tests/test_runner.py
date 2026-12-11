@@ -83,6 +83,7 @@ def test_evaluate_one_scores_retrieval():
     assert r["first_relevant_rank"] == 2
     assert r["evidence_recall"] == 1.0
     assert r["latency_ms"] == 1000
+    assert r["retrieval_ms"] == 10.0
     assert r["failure_type"] is None
 
 

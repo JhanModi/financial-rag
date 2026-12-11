@@ -1,21 +1,30 @@
 """Find the chunks most relevant to a question.
 
-Dense retrieval: embed the question with the same model that embedded the chunks, then ask
-Qdrant for the chunks whose vectors are closest by cosine similarity. Meaning matches, not
-word matches, which is also its weak spot: exact numbers and names don't embed well.
+Three modes, chosen by `retrieval` in config.py:
+  - dense: embed the question with the same model that embedded the chunks, then ask Qdrant
+    for the closest vectors by cosine similarity. Meaning matches, not word matches, which is
+    also its weak spot: exact numbers, names and table row labels don't embed well.
+  - bm25: keyword search (bm25.py) over every chunk in the index.
+  - hybrid: both, merged by reciprocal rank fusion. Each mode returns its top
+    `hybrid_candidates`, and a chunk scores 1 / (rrf_k + rank) in each list it appears in. Ranks
+    are comparable where cosine and BM25 scores aren't, and a chunk both modes like wins.
 
-Week 2 ideas, one change per eval run:
-  - Hybrid search: BM25 over load_chunks() (`uv add rank-bm25`), merged with the dense results
-    by reciprocal rank fusion.
+Week 2 ideas still open, one change per eval run:
   - Reranking: retrieve 20-50 candidates, rescore them with a cross-encoder, keep the top k.
   - Metadata filters: detect the company and year in the question, and search only those.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
+
+from filings_rag.bm25 import BM25Index
 from filings_rag.config import Settings
+from filings_rag.generation import source_label
 from filings_rag.indexing import BUILD_SETTINGS, Embedder, build_info, load_embedder, open_index
 from filings_rag.schema import Chunk, RetrievedChunk
+
+RETRIEVAL_MODES = ("dense", "bm25", "hybrid")
 
 
 class Retriever:
@@ -26,22 +35,62 @@ class Retriever:
     """
 
     def __init__(self, settings: Settings, embedder: Embedder | None = None):
+        if settings.retrieval not in RETRIEVAL_MODES:
+            raise ValueError(
+                f"retrieval must be one of {', '.join(RETRIEVAL_MODES)}, got {settings.retrieval!r}"
+            )
         self.settings = settings
         check_index(settings)  # before the model load, so a bad index fails fast
         self.embedder = embedder or load_embedder(settings)
         self.client = open_index(settings)
+        self.chunks: list[Chunk] = []
+        self.keywords: BM25Index | None = None
+        if settings.retrieval != "dense":
+            # Read from the index itself, so keyword and dense search see the same chunks.
+            self.chunks = self._all_chunks()
+            self.keywords = BM25Index([keyword_text(chunk) for chunk in self.chunks])
 
     def search(self, query: str, k: int) -> list[RetrievedChunk]:
-        """The k chunks most similar to `query`, best first."""
+        """The k most relevant chunks for `query`, best first."""
         if not query.strip():
             raise ValueError("The query is empty.")
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}.")
+        if self.settings.retrieval == "dense":
+            return self._dense(query, k)
+        if self.settings.retrieval == "bm25":
+            return self._bm25(query, k)
+        n = max(k, self.settings.hybrid_candidates)
+        dense, keyword = self._dense(query, n), self._bm25(query, n)
+        fused = reciprocal_rank_fusion(
+            [[r.chunk.id for r in dense], [r.chunk.id for r in keyword]], self.settings.rrf_k
+        )
+        chunks = {r.chunk.id: r.chunk for r in dense + keyword}
+        return [RetrievedChunk(chunk=chunks[cid], score=score) for cid, score in fused[:k]]
+
+    def _dense(self, query: str, k: int) -> list[RetrievedChunk]:
         [vector] = self.embedder.query_embed(query)
         hits = self.client.query_points(
             self.settings.collection_name, query=[float(x) for x in vector], limit=k
         ).points
         return [RetrievedChunk(chunk=Chunk.from_dict(hit.payload), score=hit.score) for hit in hits]
+
+    def _bm25(self, query: str, k: int) -> list[RetrievedChunk]:
+        assert self.keywords is not None
+        return [
+            RetrievedChunk(chunk=self.chunks[doc], score=score)
+            for doc, score in self.keywords.search(query, k)
+        ]
+
+    def _all_chunks(self) -> list[Chunk]:
+        chunks, offset = [], None
+        while True:
+            points, offset = self.client.scroll(
+                self.settings.collection_name, limit=1000, offset=offset, with_payload=True
+            )
+            chunks.extend(Chunk.from_dict(point.payload) for point in points)
+            if offset is None:
+                return sorted(chunks, key=lambda chunk: chunk.id)
 
     def close(self) -> None:
         self.client.close()
@@ -51,6 +100,30 @@ class Retriever:
 
     def __exit__(self, *exc_info) -> None:
         self.close()
+
+
+def keyword_text(chunk: Chunk) -> str:
+    """What BM25 indexes: the chunk's source label, then its text.
+
+    A filing calls itself "the Company" or "we", so most chunks never name their company or
+    fiscal year. Without the label, "Apple's R&D in fiscal 2024" would match every company's
+    R&D row equally. The label is the one the answer model sees for each excerpt.
+    """
+    return f"{source_label(chunk)}\n{chunk.text}"
+
+
+def reciprocal_rank_fusion(rankings: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
+    """Merge rankings of ids: each id scores the sum of 1 / (k + rank) over the lists it's in.
+
+    k = 60 is the value from the original paper (Cormack et al., 2009): large enough that a
+    single first place doesn't outweigh appearing in both lists. Ties keep the order in which
+    ids first appear, so the first ranking (dense) wins them.
+    """
+    scores: dict[str, float] = defaultdict(float)
+    for ranking in rankings:
+        for rank, item in enumerate(ranking, start=1):
+            scores[item] += 1 / (k + rank)
+    return sorted(scores.items(), key=lambda item: item[1], reverse=True)
 
 
 def check_index(settings: Settings) -> dict:

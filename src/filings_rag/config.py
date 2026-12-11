@@ -41,6 +41,11 @@ class Settings:
     chunk_size: int = 1500
     chunk_overlap: int = 200
     top_k: int = 5
+    # retrieval: "dense" (embeddings), "bm25" (keywords) or "hybrid" (both, merged by
+    # reciprocal rank fusion). Needs no rebuild: BM25 is built from the index when it loads.
+    retrieval: str = "hybrid"
+    hybrid_candidates: int = 50  # chunks each mode contributes to the fusion
+    rrf_k: int = 60  # fusion constant: 1 / (rrf_k + rank) per list
     collection_name: str = "filings"
 
     # Models

@@ -236,3 +236,51 @@ words, or change the decision and say why.
 - **Decision:** keep the structured parser and section chunking, and try hybrid search next:
   keyword matching on row labels ("Inventories", "Research and development") is where dense
   embeddings fail. If it doesn't beat the baseline, go back to the basic parser.
+
+### Retrieval: hybrid search, dense plus BM25, merged by reciprocal rank fusion (2026-12-10)
+- **Problem:** after section chunking, dense retrieval found the answer for 19% of dev
+  questions and 8% of table questions. Chunks full of labelled figures look alike to the
+  embedding model, so the row a question names ("inventories", "goodwill") rarely ranks.
+- **Options:** BM25 alone; hybrid by weighted score sum; hybrid by reciprocal rank fusion
+  (RRF); a library (`rank-bm25`) or Qdrant sparse vectors instead of our own BM25.
+- **Choice:** `retrieval = "hybrid"`. BM25 (bm25.py: Lucene's formula, k1 = 1.2, b = 0.75,
+  stopwords removed, plurals folded, numbers kept whole) and dense search each return their top
+  50, and RRF (k = 60) merges them: a chunk scores 1 / (60 + rank) in each list. Ranks are
+  comparable where cosine and BM25 scores aren't, so there is no weight to tune. BM25 is about
+  60 lines of plain Python, built from the index's own chunks when the retriever loads (0.5 s),
+  so it needs no rebuild and no new dependency, and keyword and dense search always see the
+  same chunks.
+- **BM25 indexes the source label too** ("Apple (AAPL) 10-K, fiscal year 2024, Item 8", then
+  the text). Filings call themselves "the Company", so without it a keyword search can't tell
+  Apple's R&D row from Microsoft's. Retrieval only, dev split: hybrid with the label 38%,
+  without it 22%; BM25 alone 34% with it, 31% without.
+- **Evidence:** dev split, 41 questions, structured parser and section chunking as before.
+
+  | | baseline | sections | hybrid |
+  |---|---|---|---|
+  | Hit@5 | 34% | 19% | **38%** |
+  | MRR | 0.16 | 0.13 | **0.25** |
+  | Evidence recall | 31% | 19% | **33%** |
+  | False refusals | 69% | 66% | **47%** |
+  | Correct refusals | 100% | 100% | 100% |
+  | Fact Hit@5 | 56% | 56% | **67%** |
+  | Table Hit@5 | **23%** | 8% | 15% |
+  | Comparison Hit@5 (recall) | 30% (20%) | 0% (0%) | **40% (25%)** |
+  | Search p50 | | 10.8 ms dense | 14.9 ms (max 18.4) |
+  | Total p50 / p95 | 2.4 s / 3.3 s | 2.4 s / 3.4 s | 2.3 s / 3.4 s |
+
+  Against sections it recovered 6 and lost none: `msft-2024-table-02` (Intelligent Cloud
+  operating income, now answered correctly), `msft-2025-comparison-02`,
+  `msft-2024-comparison-01`, `nvda-2024-fact-01`, `nvda-2025-comparison-01` and
+  `nvda-2025-comparison-02`. The label brings in the second company of a comparison, and the
+  keywords find the named row. Against the baseline it gained 5 and is still missing 4 the
+  baseline found (`amzn-2025-comparison-02`, `nvda-2025-fact-01`, `nvda-2024-table-01`,
+  `nvda-2025-comparison-03`), all lost earlier by the parser change.
+- **Hand check (no judge yet):** 9 of 32 answerable questions correct, against 7 for the
+  baseline. Two new generation errors with the right chunk retrieved: the wrong year's figure
+  (Amazon's 2025 property and equipment for a 2024 question; Alphabet's 2024 goodwill in a
+  2025 comparison), and three "the excerpts don't contain…" answers not marked as refusals.
+- **Still missed by every run (16):** all 6 Apple questions, 8 other table questions (3
+  Amazon, 3 Microsoft, 1 Alphabet, 1 NVIDIA) and 2 Amazon comparisons. Next to look at.
+- **Trade-offs:** about 4 ms more per search and 0.5 s more at load; generation is still over
+  99% of the latency. Three settings (`retrieval`, `hybrid_candidates`, `rrf_k`).
