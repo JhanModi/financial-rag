@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict
 
 from filings_rag.config import get_settings
-from filings_rag.llm import ClaudeClient, LLMError, OllamaClient, load_llm
+from filings_rag.llm import ClaudeClient, LLMError, OllamaClient, OpenAICompatibleClient, load_llm
 
 JSON = '{"answer": "42", "refused": false}'
 
@@ -136,5 +136,99 @@ def test_unfinished_claude_replies_are_errors(monkeypatch, stop_reason, message)
 def test_the_provider_comes_from_config(monkeypatch):
     monkeypatch.setattr(ollama, "Client", lambda **kwargs: SimpleNamespace(chat=None))
     assert isinstance(load_llm(get_settings(llm_provider="ollama")), OllamaClient)
-    with pytest.raises(ValueError, match="Choose one of: ollama, anthropic"):
+    with pytest.raises(ValueError, match="Choose one of: ollama, openai, anthropic"):
+        load_llm(get_settings(llm_provider="gemini"))
+
+
+# OpenAI-compatible (Groq)
+
+
+def hosted(handler, **overrides):
+    """A client whose HTTP calls go to `handler` instead of the network."""
+    import httpx
+
+    settings = get_settings(llm_provider="openai", llm_model="openai/gpt-oss-20b", **overrides)
+    transport = httpx.MockTransport(handler)
+    client = httpx.Client(base_url=settings.llm_base_url, transport=transport)
+    return OpenAICompatibleClient(settings, client=client)
+
+
+def completion(content=JSON, finish_reason="stop"):
+    import httpx
+
+    body = {
+        "model": "openai/gpt-oss-20b",
+        "choices": [{"message": {"content": content}, "finish_reason": finish_reason}],
+        "usage": {"prompt_tokens": 120, "completion_tokens": 9},
+    }
+    return httpx.Response(200, json=body)
+
+
+def test_hosted_request_asks_for_json_matching_the_schema():
+    import json
+
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return completion()
+
+    reply, usage = hosted(handler).structured("Be brief.", "What is 6 x 7?", Reply)
+    assert reply == Reply(answer="42", refused=False)
+    assert (usage.input_tokens, usage.output_tokens) == (120, 9)
+    [body] = sent
+    assert body["model"] == "openai/gpt-oss-20b"
+    assert body["messages"][0] == {"role": "system", "content": "Be brief."}
+    assert body["response_format"]["json_schema"]["schema"] == Reply.model_json_schema()
+    assert body["temperature"] == 0
+
+
+def test_hosted_rate_limits_are_retried_then_reported(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr("filings_rag.llm.time.sleep", lambda s: None)
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(429, headers={"retry-after": "1"})
+
+    with pytest.raises(LLMError, match="rate limit"):
+        hosted(handler).structured("s", "u", Reply)
+    assert len(calls) == 3  # the first try and two retries
+
+
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
+        ("401", "rejected LLM_API_KEY"),
+        ("length", "output limit"),
+        ("bad json", "didn't match the schema"),
+    ],
+)
+def test_hosted_failures_say_what_happened(response, message):
+    import httpx
+
+    def handler(request):
+        if response == "401":
+            return httpx.Response(401, json={"error": "invalid key"})
+        if response == "length":
+            return completion(finish_reason="length")
+        return completion(content='{"answer": 42}')
+
+    with pytest.raises(LLMError, match=message):
+        hosted(handler).structured("s", "u", Reply)
+
+
+def test_the_hosted_model_needs_a_key(monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    with pytest.raises(LLMError, match="LLM_API_KEY"):
         load_llm(get_settings(llm_provider="openai"))
+
+
+def test_hosted_invalid_json_is_retried():
+    import httpx
+
+    replies = [httpx.Response(400, json={"error": {"code": "json_validate_failed"}}), completion()]
+    reply, _ = hosted(lambda request: replies.pop(0)).structured("s", "u", Reply)
+    assert reply.answer == "42"

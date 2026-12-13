@@ -100,7 +100,10 @@ class Verdict:
 class Judge:
     def __init__(self, settings: Settings, llm: LLM | None = None):
         self.model = settings.judge_model
-        self.llm = llm or load_llm(replace(settings, llm_model=settings.judge_model))
+        judge_settings = replace(
+            settings, llm_provider=settings.judge_provider, llm_model=settings.judge_model
+        )
+        self.llm = llm or load_llm(judge_settings)
 
     def grade(self, question: str, reference: str, answer: str, refused: bool = False) -> Verdict:
         if refused:

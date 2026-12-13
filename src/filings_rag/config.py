@@ -64,10 +64,15 @@ class Settings:
         default_factory=lambda: _env("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
     )
     # Generation. "ollama" runs an open model on this machine's GPU through the Ollama app:
-    # free and offline. qwen3.5:4b fits a 6 GB GPU and answers in about 2 seconds. "anthropic"
-    # calls Claude through the paid API; set LLM_MODEL to a Claude model too (claude-opus-5-5).
+    # free and offline. qwen3.5:4b fits a 6 GB GPU and answers in about 2 seconds. "openai" calls
+    # an OpenAI-compatible API at llm_base_url (Groq's free plan; key in LLM_API_KEY): the
+    # deployed app's model. "anthropic" calls Claude through the paid API; set LLM_MODEL to a
+    # Claude model too (claude-opus-5-5).
     llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "ollama"))
     llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "qwen3.5:4b"))
+    llm_base_url: str = field(
+        default_factory=lambda: _env("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+    )
     # Ollama only. llm_context is the context window in tokens: prompts run up to about 3,600
     # at k = 5, and Ollama rejects a longer prompt. Thinking took 25x longer on a laptop GPU
     # and sometimes ran out of tokens before answering, so it's off.
@@ -78,11 +83,24 @@ class Settings:
 
     # Evaluation
     holdout_fraction: float = 0.3
-    # The answer judge (evaluation/judge.py), on the same provider as llm_provider. On the 63
+    # The answer judge (evaluation/judge.py), on its own provider, local by default, so a
+    # hosted answer model is graded by the same judge as the local one. On the 63
     # hand labels, qwen3:8b and qwen3.5:4b both agree on 61, passing no wrong answer (see
     # docs/decisions.md). qwen3:8b because it isn't the answer model. Re-run
     # `filings-rag check-judge` before trusting a different judge model or prompt.
+    judge_provider: str = field(default_factory=lambda: _env("JUDGE_PROVIDER", "ollama"))
     judge_model: str = field(default_factory=lambda: _env("JUDGE_MODEL", "qwen3:8b"))
+
+    # The web app (streamlit_app.py). Groq's free plan allows about 200,000 tokens a day for
+    # the hosted model, and a question uses about 2,600 (comparisons about 5,000), so the app
+    # stops at 50 questions a day, across all visitors. Kept in memory: a restart resets the
+    # counts, and the free plan's own limits are the backstop. No card is on the account, so
+    # there is nothing to overspend.
+    app_questions_per_day: int = field(
+        default_factory=lambda: int(_env("APP_QUESTIONS_PER_DAY", "50"))
+    )
+    app_questions_per_visitor_hour: int = 10
+    app_max_question_chars: int = 300
 
     # Not recorded with eval runs
     root: Path = PROJECT_ROOT
@@ -125,7 +143,7 @@ class Settings:
 
     def snapshot(self) -> dict:
         """The settings that affect results. Saved with every eval run."""
-        skip = {"root", "sec_user_agent"}
+        skip = {"root", "sec_user_agent"} | {key for key in asdict(self) if key.startswith("app_")}
         return {key: value for key, value in asdict(self).items() if key not in skip}
 
 

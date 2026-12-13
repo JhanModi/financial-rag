@@ -135,10 +135,12 @@ def test_the_prompt_says_a_missing_answer_is_never_correct():
 def test_the_judge_runs_on_judge_model(settings, monkeypatch):
     models = []
     monkeypatch.setattr(
-        "filings_rag.evaluation.judge.load_llm", lambda s: models.append(s.llm_model)
+        "filings_rag.evaluation.judge.load_llm",
+        lambda s: models.append((s.llm_provider, s.llm_model)),
     )
-    Judge(replace(settings, llm_model="answerer", judge_model="grader"))
-    assert models == ["grader"]
+    hosted = replace(settings, llm_provider="openai", llm_model="answerer", judge_model="grader")
+    Judge(hosted)
+    assert models == [("ollama", "grader")]  # a hosted answer model is still graded locally
 
 
 def test_the_verdict_gives_its_reason_before_deciding():

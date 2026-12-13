@@ -1,0 +1,8 @@
+{
+  "parser": "structured",
+  "chunker": "sections",
+  "chunk_size": 1500,
+  "chunk_overlap": 200,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "chunks": 3211
+}

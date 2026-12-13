@@ -171,9 +171,40 @@ uv run filings-rag grade results/runs/<run>.json   # regrade an earlier run with
 uv run pytest
 ```
 
+The web app, on the same settings (`.env`):
+
+```powershell
+uv run streamlit run streamlit_app.py
+```
+
 Each eval run makes one model call per question: about 2 seconds each on a laptop RTX 3060, and
 free. With Claude, the token columns in `results/experiments.csv` show what a run costs. For quick
 iteration, try `uv run filings-rag eval --limit 10 ...` first.
+
+## Deploying
+
+The app runs on [Streamlit Community Cloud](https://share.streamlit.io) (free), with answers
+from [Groq](https://console.groq.com)'s free plan, since a web host can't reach your GPU. Groq
+asks for no card, so there is nothing to overspend; past its limits it returns errors, which the
+app shows as "try again later".
+
+1. Create a Groq API key at https://console.groq.com/keys.
+2. Push this repo to GitHub. The index (`data/index`, 17 MB) is committed; the two small models
+   (about 200 MB) download on the app's first start.
+3. On share.streamlit.io: Create app, pick the repo and branch, main file `streamlit_app.py`.
+   Under Advanced settings, choose Python 3.12 and paste the secrets:
+
+   ```toml
+   LLM_PROVIDER = "openai"
+   LLM_MODEL = "openai/gpt-oss-20b"
+   LLM_API_KEY = "your Groq key"
+   ```
+
+Limits (in `config.py`): 50 questions a day across all visitors, to stay inside Groq's free
+daily tokens (`APP_QUESTIONS_PER_DAY` in the secrets changes it); 10 an hour per visitor, 5
+seconds apart; 300 characters a question. The counts live in memory, so a restart resets them.
+The app uses about 1 GB of memory, mostly the embedding and reranking models. Free apps sleep
+after 12 hours without visits and take a minute to wake.
 
 ## Project layout
 
@@ -188,10 +219,13 @@ src/filings_rag/
                      then cross-encoder reranking, set by `reranker`
   bm25.py            keyword search: tokenizer and Okapi BM25 inverted index, plain Python
   generation.py      prompt with numbered excerpts, cited answer or refusal
-  llm.py             one structured call to Ollama (local, free) or Claude (paid API)
+  llm.py             one structured call to Ollama (local, free), an OpenAI-compatible API
+                     (Groq's free plan, for the deployed app) or Claude (paid API)
   pipeline.py        retrieve, then generate
   evaluation/        dataset, metrics, quote checker, answer judge, runner, report
   cli.py             the filings-rag command
+  limits.py          rate limits for the web app
+streamlit_app.py     the web app
 data/eval/           your eval set (format in data/eval/README.md)
 results/             experiments.csv plus one JSON file per run
 docs/decisions.md    why each design choice was made

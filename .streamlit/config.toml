@@ -1,0 +1,7 @@
+[browser]
+# Don't send usage statistics to Streamlit.
+gatherUsageStats = false
+
+[server]
+# Uploads aren't used; questions are short text.
+maxUploadSize = 1

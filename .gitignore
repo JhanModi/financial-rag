@@ -8,8 +8,12 @@ __pycache__/
 # Secrets
 .env
 
-# Generated data (rebuild with `filings-rag download` and `filings-rag build-index`)
+# Generated data (rebuild with `filings-rag download` and `filings-rag build-index`).
+# The index (17 MB) is committed, so the deployed app can load it without the filings.
 data/raw/
 data/processed/
-data/index/
+data/index/.lock
 data/models/
+
+# Streamlit secrets (the hosted model key)
+.streamlit/secrets.toml

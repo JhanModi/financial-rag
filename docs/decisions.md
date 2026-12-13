@@ -609,3 +609,22 @@ words, or change the decision and say why.
   question.
 - **Decision:** stop tuning and ship (Week 3). The pipeline settings are frozen as in this run;
   the holdout gets scored once, on the deployed setup.
+
+### Deployment: Streamlit Community Cloud, answers from Groq's free plan (2026-12-12)
+- **Problem:** the deployed app can't reach this laptop's GPU, and nothing may cost money.
+- **Options (free plans, as of December 2026; they change often):** Groq (about 1,000
+  requests and 200,000 tokens a day per model, no card); OpenRouter's free models (50
+  requests a day); Gemini's free tier (prompts may be used for training); Cerebras (a trial).
+  Hosts: Streamlit Community Cloud (free, up to about 2.7 GB of memory, sleeps when idle);
+  Hugging Face Spaces (reports that free CPU Spaces are now restricted).
+- **Choice:** Groq with `openai/gpt-oss-20b`, which Groq lists for JSON-schema output in
+  best-effort mode, through a small OpenAI-compatible client (`llm_provider = "openai"`).
+  Streamlit, because the pipeline is already Python and the app is one file. The judge stays
+  local (`judge_provider`), so hosted answers are graded the same way as local ones.
+- **Rate limits and spend:** 50 questions a day across all visitors (a question uses about
+  2,600 tokens, a comparison about 5,000), 10 an hour per visitor, 300-character questions.
+  No card on the Groq account, so the spend cap is zero by construction.
+- **Trade-offs:** the accuracy above was measured with qwen3.5:4b; the hosted model needs
+  its own dev eval before any number about it is quoted. Groq's best-effort JSON sometimes
+  fails validation, so the client retries it once or twice. The limits live in memory and
+  reset on restart; Groq's own limits are the backstop. The app holds about 1 GB in memory.

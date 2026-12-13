@@ -1,26 +1,30 @@
 """One structured call to a language model, plus token usage and latency.
 
-Two providers, picked with llm_provider in config.py:
+Three providers, picked with llm_provider in config.py:
   - "ollama": an open model running on this machine through Ollama (https://ollama.com).
     Free, offline, and no account needed.
+  - "openai": any OpenAI-compatible chat API, at llm_base_url. Groq's free plan by default: what
+    the deployed app uses, since a web host can't reach this machine's GPU.
   - "anthropic": Claude through the paid Claude API.
-Both return JSON matching a pydantic schema, so the rest of the pipeline doesn't care which one
+All return JSON matching a pydantic schema, so the rest of the pipeline doesn't care which one
 answered.
 """
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
-from pydantic import BaseModel
+import httpx
+from pydantic import BaseModel, ValidationError
 
 from filings_rag.config import Settings
 
 T = TypeVar("T", bound=BaseModel)
 
-PROVIDERS = ("ollama", "anthropic")
+PROVIDERS = ("ollama", "openai", "anthropic")
 
 
 @dataclass
@@ -44,6 +48,8 @@ class LLM(Protocol):
 def load_llm(settings: Settings) -> LLM:
     if settings.llm_provider == "ollama":
         return OllamaClient(settings)
+    if settings.llm_provider == "openai":
+        return OpenAICompatibleClient(settings)
     if settings.llm_provider == "anthropic":
         return ClaudeClient(settings)
     raise ValueError(
@@ -104,6 +110,78 @@ class OllamaClient:
             model=model,
         )
         return schema.model_validate_json(response.message.content), usage
+
+
+class OpenAICompatibleClient:
+    """An OpenAI-compatible chat API (Groq by default). The key comes from LLM_API_KEY, in .env
+    locally or in the host's secrets when deployed; never hardcode it."""
+
+    # Retried: HTTP 429 (after the wait the API asks for, at most 20 s), and Groq's
+    # json_validate_failed, which its best-effort JSON mode returns now and then.
+    retries = 2
+
+    def __init__(self, settings: Settings, client: httpx.Client | None = None):
+        self.settings = settings
+        key = os.environ.get("LLM_API_KEY", "")
+        if client is None and not key:
+            raise LLMError("Set LLM_API_KEY (in .env, or the host's secrets) for the hosted model.")
+        self.client = client or httpx.Client(
+            base_url=settings.llm_base_url,
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=120,
+        )
+
+    def structured(
+        self, system: str, user: str, schema: type[T], max_tokens: int = 2048
+    ) -> tuple[T, Usage]:
+        model = self.settings.llm_model
+        body = {
+            "model": model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
+            },
+            "temperature": 0,
+            "seed": 0,
+            "max_completion_tokens": max_tokens,
+        }
+        start = time.perf_counter()
+        for attempt in range(self.retries + 1):
+            try:
+                response = self.client.post("/chat/completions", json=body)
+            except httpx.HTTPError as exc:
+                raise LLMError(f"Can't reach {self.settings.llm_base_url}: {exc}") from exc
+            invalid_json = response.status_code == 400 and "json_validate_failed" in response.text
+            if not (response.status_code == 429 or invalid_json) or attempt == self.retries:
+                break
+            if response.status_code == 429:
+                time.sleep(min(float(response.headers.get("retry-after", 2)), 20))
+        latency_ms = (time.perf_counter() - start) * 1000
+
+        if response.status_code == 401:
+            raise LLMError("The hosted model rejected LLM_API_KEY.")
+        if response.status_code == 429:
+            raise LLMError("The hosted model's free rate limit is used up. Try again later.")
+        if response.status_code >= 400:
+            raise LLMError(f"Hosted model error {response.status_code}: {response.text[:300]}")
+        data = response.json()
+        choice = data["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise LLMError(
+                f"The answer hit the {max_tokens:,}-token output limit before finishing."
+            )
+        try:
+            reply = schema.model_validate_json(choice["message"]["content"] or "")
+        except ValidationError as exc:
+            raise LLMError(f"The hosted model's reply didn't match the schema: {exc}") from exc
+        usage = data.get("usage") or {}
+        return reply, Usage(
+            input_tokens=usage.get("prompt_tokens", 0),
+            output_tokens=usage.get("completion_tokens", 0),
+            latency_ms=latency_ms,
+            model=data.get("model", model),
+        )
 
 
 class ClaudeClient:
