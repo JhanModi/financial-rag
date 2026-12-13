@@ -116,9 +116,10 @@ class OpenAICompatibleClient:
     """An OpenAI-compatible chat API (Groq by default). The key comes from LLM_API_KEY, in .env
     locally or in the host's secrets when deployed; never hardcode it."""
 
-    # Retried: HTTP 429 (after the wait the API asks for, at most 20 s), and Groq's
+    # Retried: HTTP 429 (after the wait the API asks for, at most 30 s; Groq's free plan
+    # allows 8,000 tokens a minute, and a comparison question takes about 5,000), and Groq's
     # json_validate_failed, which its best-effort JSON mode returns now and then.
-    retries = 2
+    retries = 3
 
     def __init__(self, settings: Settings, client: httpx.Client | None = None):
         self.settings = settings
@@ -156,7 +157,7 @@ class OpenAICompatibleClient:
             if not (response.status_code == 429 or invalid_json) or attempt == self.retries:
                 break
             if response.status_code == 429:
-                time.sleep(min(float(response.headers.get("retry-after", 2)), 20))
+                time.sleep(min(float(response.headers.get("retry-after", 2)), 30))
         latency_ms = (time.perf_counter() - start) * 1000
 
         if response.status_code == 401:

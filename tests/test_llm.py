@@ -195,7 +195,7 @@ def test_hosted_rate_limits_are_retried_then_reported(monkeypatch):
 
     with pytest.raises(LLMError, match="rate limit"):
         hosted(handler).structured("s", "u", Reply)
-    assert len(calls) == 3  # the first try and two retries
+    assert len(calls) == 4  # the first try and three retries
 
 
 @pytest.mark.parametrize(

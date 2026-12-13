@@ -17,21 +17,32 @@ exact passage, or an honest "that isn't in the filings".
 | rerank | + reranking: a cross-encoder (jina-reranker-v1-tiny-en, CPU) rescores the top 20 hybrid candidates | 50% | 0.38 | 48% | 44% | 89% | 41% | 3.4 s |
 | split-companies | + a question naming two companies gets one search per company, top 5 each (10 excerpts) | 50% | 0.41 | 52% | 50% | 89% | 31% | 3.5 s |
 | spell-out | + "R&D", "SG&A" and "PP&E" spelled out in the query before searching | 59% | 0.46 | 56% | 53% | 89% | 25% | 3.6 s |
+| groq-gpt-oss-20b | spell-out, answers from gpt-oss-20b on Groq's free plan (the deployed app) | 59% | 0.46 | 56% | 53% | 100% | 38% | 2 to 3 s* |
+| groq-gpt-oss-120b | spell-out, answers from gpt-oss-120b on Groq's free plan | 59% | 0.46 | 56% | 53% | 100% | 28% | 2 to 3 s* |
+
+\* Back to back, the eval hits Groq's free limit of 8,000 tokens a minute, so its own p50 is 17
+s, mostly waiting. Questions spaced 20 seconds apart took 1.7 to 3.3 s, most of it the search.
 
 Accuracy is graded by the answer judge (qwen3:8b, local), and every answer is also graded by
-hand (`hand_correct` in each run file). The judge passes no wrong answer of the 66 hand-labelled
-ones, but fails 1 or 2 right ones that recur in the last runs: one for extra (true) detail, one
-for giving a change as "142%" instead of in dollars. So its accuracy is a lower bound: rerank
-is 50% by hand, split-companies 56%, spell-out 59%. The one correct refusal lost in rerank is a flag, not a
+hand (`hand_correct` in each run file). Of the 107 hand-labelled answers, the judge passes one
+wrong one (a figure with no units, "$252,665", for $252,665 million) and fails a few right
+ones that recur: one for extra (true) detail, one for giving a change as "142%" instead of in
+dollars, one for "$4,400 million" where the filing says "$4.4 billion". So its accuracy is
+roughly a lower bound: rerank is 50% by hand, split-companies 56%, spell-out 59%. The one correct refusal lost in rerank is a flag, not a
 hallucination: the answer says Microsoft didn't acquire Nintendo but doesn't mark itself a
 refusal.
 
-| Accuracy by hand | baseline | structured-parser | sections | hybrid | rerank | split-companies | spell-out |
-|---|---|---|---|---|---|---|---|
-| All 32 answerable | 22% | 19% | 19% | 28% | 50% | 56% | **59%** |
-| Fact (9) | 44% | 44% | 56% | 67% | 100% | 100% | 100% |
-| Table (13) | 15% | 15% | 8% | 15% | 38% | 38% | 46% |
-| Comparison (10) | 10% | 0% | 0% | 10% | 20% | 40% | 40% |
+| Accuracy by hand | baseline | structured-parser | sections | hybrid | rerank | split-companies | spell-out | gpt-oss-20b | gpt-oss-120b |
+|---|---|---|---|---|---|---|---|---|---|
+| All 32 answerable | 22% | 19% | 19% | 28% | 50% | 56% | **59%** | **59%** | 56% |
+| Fact (9) | 44% | 44% | 56% | 67% | 100% | 100% | 100% | 100% | 100% |
+| Table (13) | 15% | 15% | 8% | 15% | 38% | 38% | 46% | 46% | 38% |
+| Comparison (10) | 10% | 0% | 0% | 10% | 20% | 40% | 40% | 40% | 40% |
+
+The two hosted models answer on the same retrieval as spell-out. gpt-oss-20b gets exactly the
+same 13 questions wrong as qwen3.5:4b, and all 13 are retrieval failures (below), so a bigger
+answer model can't fix them. It refuses more (38% false refusals against 25%) but states a wrong
+figure once, against three times for qwen3.5:4b. gpt-oss-120b adds one wrong answer (missing units). The app uses gpt-oss-20b.
 
 **Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
 (41 dev, 23 holdout). Scores above are on the dev split.

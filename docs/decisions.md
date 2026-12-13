@@ -628,3 +628,36 @@ words, or change the decision and say why.
   its own dev eval before any number about it is quoted. Groq's best-effort JSON sometimes
   fails validation, so the client retries it once or twice. The limits live in memory and
   reset on restart; Groq's own limits are the backstop. The app holds about 1 GB in memory.
+
+### Answer model for the deployed app: gpt-oss-20b on Groq (2026-12-13)
+- **Question:** the app can't use qwen3.5:4b, which runs on this laptop. Does a hosted model
+  answer as well, and is the larger free one worth it?
+- **Evidence:** dev split, spell-out pipeline unchanged (the same excerpts for every
+  question), only the answer model swapped. Judge accuracy is 53% for all three.
+
+  | Answer model | By hand | Correct refusals | False refusals | Wrong figure stated |
+  |---|---|---|---|---|
+  | qwen3.5:4b (local) | 59% | 89% | 25% | 3 |
+  | gpt-oss-20b (Groq) | **59%** | **100%** | 38% | 1 |
+  | gpt-oss-120b (Groq) | 56% | 100% | 28% | 3 |
+
+  gpt-oss-20b fails exactly the same 13 questions as qwen3.5:4b; 11 are ranking failures and
+  2 retrieval misses. gpt-oss-120b fails those 13 plus one: the right balance with no units
+  ("$252,665 (as reported)"). Its refusals turn into partial answers that say the other
+  company's figure isn't in the excerpts, which are still wrong.
+  "Wrong figure stated" counts wrong answers that give a figure rather than refusing or
+  saying it's missing: qwen3.5:4b's three are a wrong subtraction, another year's goodwill,
+  and NVIDIA's total operating expenses as its R&D.
+- **Choice:** gpt-oss-20b. Same accuracy as the local model, refuses every unanswerable
+  question, and where the local model guessed a figure, it mostly refuses instead. Groq gives each
+  model its own free limits (1,000 requests a day, 8,000 tokens a minute), so 120b would cost
+  nothing extra either; it just isn't better here.
+- **What it says about the pipeline:** the answer model is not the bottleneck. Every remaining
+  failure is evidence that never reaches the top 5, so the next gains are in ranking.
+- **Judge:** 41 new hand labels (107 in all). The judge passed one wrong answer, the one with
+  no units, its first false pass; its prompt checks that figures match, not that units are
+  stated. It failed 3 right ones. Its number stays a rough lower bound, so the hand grades
+  are the ones quoted.
+- **Trade-offs:** latency in the app is 1.7 to 3.3 s per question, most of it the local
+  search. Back to back, a comparison question (about 5,000 tokens) can hit the 8,000 tokens a
+  minute limit; the client waits and retries, up to 30 s at a time.
