@@ -147,7 +147,7 @@
       "input_tokens": 2606,
       "output_tokens": 118,
       "failure_type": "ranking",
-      "judge_reason": "The candidate answer does not provide the number of full-time employees Apple had at the end of fiscal 2024, instead stating that the information is not available in the provided excerpts.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "hand_correct": false,
       "failure_note": "evidence at fused rank 13 (BM25 4, dense 1035); the FY2025 headcount ranked first"
     },
@@ -207,7 +207,7 @@
       "input_tokens": 2271,
       "output_tokens": 58,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question and provides the same figure as the reference answer.",
+      "judge_reason": "All figures match.",
       "hand_correct": true
     },
     {
@@ -324,7 +324,7 @@
       "input_tokens": 2675,
       "output_tokens": 73,
       "failure_type": "ranking",
-      "judge_reason": "The candidate answer incorrectly states that accounts payable decreased in FY2024 and increased in FY2025, while the reference answer shows an increase in both years.",
+      "judge_reason": "The candidate incorrectly states a decrease of $1,889 million in FY2024, which contradicts the reference's increase of $900 million.",
       "hand_correct": false,
       "failure_note": "balance sheets at fused rank 34; answered from the cash-flow change in payables (902) instead"
     },
@@ -355,7 +355,7 @@
       "input_tokens": 2321,
       "output_tokens": 56,
       "failure_type": null,
-      "judge_reason": "The candidate answer correctly identifies the two reporting segments as Google Services and Google Cloud, matching the reference answer.",
+      "judge_reason": "The candidate correctly identifies the two reporting segments as Google Services and Google Cloud, which matches the reference answer.",
       "hand_correct": true
     },
     {
@@ -440,7 +440,7 @@
       "input_tokens": 1940,
       "output_tokens": 66,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the same figure as the reference answer for the same company and period, confirming the number of employees at Amazon as of the end of 2025.",
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 1,576,000.",
       "hand_correct": true
     },
     {
@@ -528,7 +528,7 @@
       "input_tokens": 2044,
       "output_tokens": 99,
       "failure_type": "ranking",
-      "judge_reason": "The candidate correctly identifies that the specific amount is not provided in the excerpts, but this is not an answer to the question.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "hand_correct": false,
       "failure_note": "balance sheet at fused rank 38 (BM25 20, dense 413)"
     },
@@ -559,7 +559,7 @@
       "input_tokens": 3050,
       "output_tokens": 64,
       "failure_type": "generation",
-      "judge_reason": "The candidate answer provides a figure for a different year (2025) and a different amount than the reference answer for 2024.",
+      "judge_reason": "The candidate provides a figure for 2025 ($357,025 million) instead of the requested 2024 figure ($252,665 million).",
       "hand_correct": false,
       "failure_note": "balance sheet at rank 1; read the 2025 column ($357,025 million) for a 2024 question"
     },
@@ -729,7 +729,7 @@
       "input_tokens": 2292,
       "output_tokens": 64,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by providing the same figure as the reference answer for the same company and period.",
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 228,000.",
       "hand_correct": true
     },
     {
@@ -759,7 +759,7 @@
       "input_tokens": 1978,
       "output_tokens": 62,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by explaining the 25% decrease in Xbox hardware revenue and attributes it to lower console sales, matching the reference answer.",
+      "judge_reason": "The candidate correctly states the 25% decrease and the reason (lower volume of consoles sold), which matches the reference answer.",
       "hand_correct": true
     },
     {
@@ -847,7 +847,7 @@
       "input_tokens": 3347,
       "output_tokens": 56,
       "failure_type": "retrieval_miss",
-      "judge_reason": "The candidate answer provides a figure for Microsoft's accounts payable as of June 30, 2025, but the figure ($569 million) does not match the reference answer ($27,724 million).",
+      "judge_reason": "The candidate's figure of $569 million does not match the reference's $27,724 million.",
       "hand_correct": false,
       "failure_note": "balance sheet chunk starts mid-table, no title: dense 276, BM25 109; answered $569 million from another table"
     },
@@ -878,7 +878,7 @@
       "input_tokens": 2669,
       "output_tokens": 60,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the correct figure and matches the reference answer exactly, confirming the operating profit of Microsoft’s Intelligent Cloud segment for FY2024.",
+      "judge_reason": "The candidate's answer matches the reference's figure of $49,584 million.",
       "hand_correct": true
     },
     {
@@ -909,7 +909,7 @@
       "input_tokens": 2568,
       "output_tokens": 95,
       "failure_type": "retrieval_miss",
-      "judge_reason": "The candidate answer provides the required comparison of goodwill between Microsoft and Alphabet for the specified periods, but with a slight discrepancy in Alphabet's goodwill amount.",
+      "judge_reason": "Alphabet's goodwill figure ($31,885 million) does not match the reference's $33,380 million.",
       "hand_correct": false,
       "failure_note": "Alphabet's FY2025 balance sheet missed; answered with its FY2024 goodwill"
     },
@@ -1021,7 +1021,7 @@
       "input_tokens": 1960,
       "output_tokens": 59,
       "failure_type": null,
-      "judge_reason": "The candidate answer correctly states the number of countries NVIDIA had staff in at the end of FY2024, matching the reference answer.",
+      "judge_reason": "The candidate's answer correctly states the number of countries as 36, matching the reference answer.",
       "hand_correct": true
     },
     {
@@ -1051,7 +1051,7 @@
       "input_tokens": 1987,
       "output_tokens": 81,
       "failure_type": "ranking",
-      "judge_reason": "The candidate answer does not provide the actual number of employees but mentions that the information is not explicitly stated, even though it includes related demographic data.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "hand_correct": false,
       "failure_note": "evidence at fused rank 15 (BM25 3, dense 51)"
     },
@@ -1082,7 +1082,7 @@
       "input_tokens": 1931,
       "output_tokens": 55,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the same figure as the reference answer, expressed differently but with the same value.",
+      "judge_reason": "The figure $10.4 billion matches $10,447 million (rounded).",
       "hand_correct": true
     },
     {
@@ -1141,7 +1141,7 @@
       "input_tokens": 2558,
       "output_tokens": 81,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the exact increase in NVIDIA's inventory balance between FY2024 and FY2025, matching the reference answer in figures and outcome.",
+      "judge_reason": "All figures match the reference answer.",
       "hand_correct": true
     },
     {
@@ -1200,7 +1200,7 @@
       "input_tokens": 2238,
       "output_tokens": 104,
       "failure_type": "ranking",
-      "judge_reason": "The candidate answer provides a different figure for NVIDIA's Data Center revenue in FY2025 and the change compared to the reference answer, which is incorrect.",
+      "judge_reason": "The candidate's figures ($32,972 million and $48,481 million) do not match the reference's figures ($47,525 million and $115,186 million).",
       "hand_correct": false,
       "failure_note": "evidence at fused rank 8; answered with other Data Center figures from a retrieved chunk"
     },

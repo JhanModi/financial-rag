@@ -197,7 +197,7 @@
       "input_tokens": 2850,
       "output_tokens": 58,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by providing the number of employees Alphabet had at the end of fiscal 2025, matching the reference answer.",
+      "judge_reason": "The candidate's answer matches the reference's figure of 190,820 employees.",
       "hand_correct": true
     },
     {
@@ -334,7 +334,7 @@
       "input_tokens": 3027,
       "output_tokens": 56,
       "failure_type": null,
-      "judge_reason": "The candidate answer correctly identifies the two segments as Google Services and Google Cloud, matching the reference answer.",
+      "judge_reason": "The candidate correctly identifies the two segments as Google Services and Google Cloud, which matches the reference answer.",
       "hand_correct": true
     },
     {
@@ -363,7 +363,7 @@
       "input_tokens": 3230,
       "output_tokens": 85,
       "failure_type": null,
-      "judge_reason": "The candidate answer states that the information is not present in the excerpts, which contradicts the reference answer that provides the exact figure.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "hand_correct": false
     },
     {
@@ -417,7 +417,7 @@
       "input_tokens": 2589,
       "output_tokens": 91,
       "failure_type": null,
-      "judge_reason": "The candidate correctly identifies that the excerpts do not provide the number of employees at the end of 2025, but the reference answer exists and is known to be correct.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "hand_correct": false
     },
     {
@@ -527,7 +527,7 @@
       "input_tokens": 2629,
       "output_tokens": 64,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by providing the exact figure and date specified in the reference answer.",
+      "judge_reason": "All figures match.",
       "hand_correct": true
     },
     {
@@ -687,7 +687,7 @@
       "input_tokens": 2655,
       "output_tokens": 64,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the same figure as the reference answer for the same company and period.",
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 228,000.",
       "hand_correct": true
     },
     {
@@ -824,7 +824,7 @@
       "input_tokens": 2964,
       "output_tokens": 60,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides a figure for the operating income of Microsoft's Intelligent Cloud segment for FY2024, but it does not match the reference answer's figure.",
+      "judge_reason": "The candidate answer provides a figure of $37,813 million, which does not match the reference answer of $49,584 million.",
       "hand_correct": false
     },
     {
@@ -984,7 +984,7 @@
       "input_tokens": 2353,
       "output_tokens": 58,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question and provides the same figure as the reference answer.",
+      "judge_reason": "All figures match.",
       "hand_correct": true
     },
     {
@@ -1014,7 +1014,7 @@
       "input_tokens": 2298,
       "output_tokens": 72,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the correct figure for NVIDIA’s gaming revenue in FY2024, matching the reference answer.",
+      "judge_reason": "All figures match.",
       "hand_correct": true
     },
     {
@@ -1070,7 +1070,7 @@
       "input_tokens": 2926,
       "output_tokens": 95,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the correct figures for the inventory balance and the increase, matching the reference answer.",
+      "judge_reason": "All figures match the reference answer.",
       "hand_correct": true
     },
     {

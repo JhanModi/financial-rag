@@ -197,7 +197,7 @@
       "input_tokens": 2166,
       "output_tokens": 58,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by providing the number of employees Alphabet had at the end of fiscal 2025, matching the reference answer.",
+      "judge_reason": "All figures match.",
       "hand_correct": true
     },
     {
@@ -334,7 +334,7 @@
       "input_tokens": 2273,
       "output_tokens": 49,
       "failure_type": null,
-      "judge_reason": "The candidate answer correctly identifies the two segments as Google Services and Google Cloud, matching the reference answer.",
+      "judge_reason": "The candidate correctly identifies the two segments as Google Services and Google Cloud, which matches the reference answer.",
       "hand_correct": true
     },
     {
@@ -415,7 +415,7 @@
       "input_tokens": 2248,
       "output_tokens": 66,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the same figure as the reference answer for the same company and period, confirming the number of employees at Amazon as of the end of 2025.",
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 1,576,000.",
       "hand_correct": true
     },
     {
@@ -445,7 +445,7 @@
       "input_tokens": 2299,
       "output_tokens": 91,
       "failure_type": null,
-      "judge_reason": "The candidate answer does not provide the specific dollar amount for Amazon's fulfillment costs in FY2024, instead stating that the information is not available in the provided excerpts.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "hand_correct": false
     },
     {
@@ -528,7 +528,7 @@
       "input_tokens": 3738,
       "output_tokens": 64,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by providing the exact figure and date specified in the reference answer.",
+      "judge_reason": "All figures match.",
       "hand_correct": true
     },
     {
@@ -688,7 +688,7 @@
       "input_tokens": 2715,
       "output_tokens": 63,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by providing the same figure as the reference answer for the same company and period.",
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 228,000.",
       "hand_correct": true
     },
     {
@@ -717,7 +717,7 @@
       "input_tokens": 2473,
       "output_tokens": 62,
       "failure_type": null,
-      "judge_reason": "The candidate answer directly addresses the question by explaining the 25% decrease in Xbox hardware revenue and attributes it to lower console sales, matching the reference answer.",
+      "judge_reason": "The candidate correctly states the 25% decrease and the reason (lower volume of consoles sold), which matches the reference answer.",
       "hand_correct": true
     },
     {
@@ -827,7 +827,7 @@
       "input_tokens": 2700,
       "output_tokens": 60,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides a figure for Microsoft's Intelligent Cloud segment operating income for FY2024, but it does not match the reference answer's figure.",
+      "judge_reason": "The candidate answer provides a figure of $37,813 million, which does not match the reference answer of $49,584 million.",
       "hand_correct": false
     },
     {
@@ -987,7 +987,7 @@
       "input_tokens": 2248,
       "output_tokens": 73,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides demographic data rather than the total workforce size, which is what the question asks.",
+      "judge_reason": "The candidate answer provides demographic breakdowns instead of the total workforce size.",
       "hand_correct": false
     },
     {
@@ -1070,7 +1070,7 @@
       "input_tokens": 2251,
       "output_tokens": 80,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides a different amount for the increase and different figures for the inventory balances compared to the reference answer.",
+      "judge_reason": "The candidate's figures ($1,689 million, $1,719 million, $3,408 million) do not match the reference's figures ($4,798 million, $5,282 million, $10,080 million).",
       "hand_correct": false
     },
     {
@@ -1126,7 +1126,7 @@
       "input_tokens": 2117,
       "output_tokens": 113,
       "failure_type": null,
-      "judge_reason": "The candidate answer provides the change in NVIDIA’s Data Center revenue from FY2024 to FY2025, including the absolute increase and the percentage growth, but with different figures than the reference answer.",
+      "judge_reason": "The candidate's figures ($32,972 million and $81,453 million) do not match the reference's figures ($47,525 million and $115,186 million).",
       "hand_correct": false
     },
     {

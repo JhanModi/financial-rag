@@ -41,7 +41,7 @@
     "hit_at_k": 0.5,
     "mrr": 0.38125,
     "evidence_recall": 0.484375,
-    "answer_accuracy": 0.46875,
+    "answer_accuracy": 0.4375,
     "graded": 32,
     "hand_accuracy": 0.5,
     "hand_graded": 32,
@@ -76,7 +76,7 @@
       "hit_at_k": 1.0,
       "mrr": 0.8703703703703703,
       "evidence_recall": 1.0,
-      "answer_accuracy": 1.0,
+      "answer_accuracy": 0.8888888888888888,
       "graded": 9,
       "hand_accuracy": 1.0,
       "hand_graded": 9,
@@ -132,7 +132,7 @@
       "answer": "Apple had approximately 164,000 full-time equivalent employees as of September 28, 2024 [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer provides the correct figure and company, and matches the reference answer's key fact.",
+      "judge_reason": "The candidate correctly states the number of full-time equivalent employees, which matches the reference answer.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -162,7 +162,7 @@
       "answer": "Apple spent $31,370 million on research and development in fiscal 2024 [1][2].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question by providing the exact figure and year, matching the reference answer.",
+      "judge_reason": "All figures match.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -193,7 +193,7 @@
       "answer": "Alphabet had 190,820 employees as of December 31, 2025 [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question by providing the number of employees Alphabet had at the end of fiscal 2025, matching the reference answer.",
+      "judge_reason": "All figures match",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -222,8 +222,8 @@
       "error": null,
       "answer": "In April 2025, the California District Court ruled that Apple was in violation of the 2021 Injunction and enjoined it from imposing commissions or fees on purchases made outside an app, as well as restricting how developers guide consumers to such purchases. The court also denied Apple's motion to narrow or vacate the injunction and referred the company to the U.S. Attorney for potential criminal contempt proceedings [3].",
       "refused": false,
-      "correct": true,
-      "judge_reason": "The candidate answer provides the correct key facts about the court's ruling against Apple in the Epic Games case in April 2025, including the violation of the 2021 Injunction and the restriction on commissions/fees on purchases outside an app.",
+      "correct": false,
+      "judge_reason": "The candidate's answer includes additional details not in the reference, such as restricting how developers guide consumers and referring Apple to the U.S. Attorney for potential criminal contempt proceedings, which are not mentioned in the reference answer.",
       "first_relevant_rank": 3,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -311,7 +311,7 @@
       "answer": "Apple's accounts payable increased by $7,118 million from fiscal year 2024 to fiscal year 2025 [2].",
       "refused": false,
       "correct": false,
-      "judge_reason": "The candidate provides a figure that does not match the reference answer's figure.",
+      "judge_reason": "The candidate's figure of $7,118 million does not match the reference's $900 million.",
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -342,7 +342,7 @@
       "answer": "In Alphabet's FY2024 report, Google is reported in two segments: Google Services and Google Cloud [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer correctly identifies the two segments as Google Services and Google Cloud, matching the reference answer.",
+      "judge_reason": "The candidate correctly identifies the two segments as Google Services and Google Cloud, which matches the reference answer.",
       "first_relevant_rank": 2,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -428,7 +428,7 @@
       "answer": "As of December 31, 2025, Amazon employed approximately 1,576,000 full-time and part-time employees [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer provides the same figure as the reference answer for the same company and period, confirming the number of employees at Amazon as of the end of 2025.",
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 1,576,000.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -545,7 +545,7 @@
       "answer": "Amazon's total property and equipment, net was $252,665 million as of December 31, 2024 [3].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question by providing the exact figure and date specified in the reference answer.",
+      "judge_reason": "All figures match.",
       "first_relevant_rank": 3,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -575,7 +575,7 @@
       "answer": "The provided excerpts do not contain information about Amazon's inventory balance at the end of 2024 or 2025. Excerpt [4] mentions that the inventory valuation allowance was $3.0 billion and $3.3 billion as of December 31, 2024 and 2025, but it does not state the total inventory balance itself.",
       "refused": false,
       "correct": false,
-      "judge_reason": "The candidate correctly identifies that the provided excerpts do not contain the specific information about Amazon's inventory balance at the end of 2024 or 2025, which is exactly what the question asks.",
+      "judge_reason": "Says the excerpts don't contain the answer; the filings do.",
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -718,7 +718,7 @@
       "answer": "As of June 30, 2024 (the end of fiscal year 2024), Microsoft employed approximately 228,000 people on a full-time basis [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question by providing the same figure as the reference answer for the same company and period.",
+      "judge_reason": "All figures match.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -748,7 +748,7 @@
       "answer": "Xbox hardware revenue decreased by 25% driven by a lower volume of consoles sold [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer addresses the question by explaining the 25% decrease in Xbox hardware revenue and attributes it to lower console sales, matching the reference answer.",
+      "judge_reason": "The candidate correctly states the 25% decrease and the reason (lower volume of consoles sold), which matches the reference answer.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -807,7 +807,7 @@
       "answer": "Microsoft's interest expense for fiscal year 2025 was $2,385 million [2].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question by providing the exact figure from the reference answer.",
+      "judge_reason": "All figures match.",
       "first_relevant_rank": 2,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -866,7 +866,7 @@
       "answer": "Microsoft's Intelligent Cloud segment reported operating income of $49,584 million for fiscal year 2024 [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question by providing the operating profit figure for Microsoft’s Intelligent Cloud segment in FY2024, matching the reference answer in value and context.",
+      "judge_reason": "The candidate's answer matches the reference's figure of $49,584 million.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -925,7 +925,7 @@
       "answer": "Microsoft spent $25,654 million on sales and marketing in fiscal year 2025 [3], while Amazon spent $43,907 million on sales and marketing in fiscal year 2024 [5].",
       "refused": false,
       "correct": false,
-      "judge_reason": "The candidate answer provides the correct figures for both companies but incorrectly states the fiscal year for Microsoft's spending.",
+      "judge_reason": "The candidate incorrectly states Microsoft's figure for FY2024 as $25,654 million (which is for FY2025) and provides Amazon's correct figure for FY2024.",
       "first_relevant_rank": 3,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -1011,7 +1011,7 @@
       "answer": "NVIDIA had staff in approximately 36 countries as of the end of fiscal year 2024 [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer correctly states the number of countries NVIDIA had staff in at the end of FY2024, matching the reference answer.",
+      "judge_reason": "The candidate's answer correctly states the number of countries as 36, matching the reference.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -1041,7 +1041,7 @@
       "answer": "As of the end of fiscal year 2025, NVIDIA had approximately 36,000 employees [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer directly addresses the question and provides the same figure as the reference answer.",
+      "judge_reason": "All figures match.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -1071,7 +1071,7 @@
       "answer": "Gaming revenue for fiscal year 2024 was $10.4 billion [2].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer provides the same figure as the reference answer, expressed differently but with the same value.",
+      "judge_reason": "The figure $10.4 billion matches $10,447 million (rounded).",
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [
@@ -1130,7 +1130,7 @@
       "answer": "NVIDIA's inventory balance rose from $5,282 million as of January 28, 2024 to $10,080 million as of January 26, 2025 [1].",
       "refused": false,
       "correct": true,
-      "judge_reason": "The candidate answer provides the correct figures for NVIDIA's inventory balance in FY2024 and FY2025 and correctly states the rise, though it uses specific dates rather than fiscal years.",
+      "judge_reason": "The candidate correctly states the inventory balances for both periods but does not explicitly state the amount of the increase, which is $4,798 million.",
       "first_relevant_rank": 1,
       "evidence_recall": 1.0,
       "retrieved": [
@@ -1189,7 +1189,7 @@
       "answer": "NVIDIA's Data Center revenue increased by 142% from fiscal year 2024 to fiscal year 2025 [4].",
       "refused": false,
       "correct": false,
-      "judge_reason": "The candidate answer provides the correct direction of change (increase) and the percentage increase, but does not specify the exact figures from the reference answer.",
+      "judge_reason": "The candidate's figure of 142% does not match the reference's $67,661 million increase.",
       "first_relevant_rank": null,
       "evidence_recall": 0.0,
       "retrieved": [

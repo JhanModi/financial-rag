@@ -457,3 +457,120 @@ words, or change the decision and say why.
   `rerank_candidates`).
 - **Next:** per-company sub-queries for comparisons: 8 of 10 still wrong, including 4 of
   the 7 retrieval misses.
+
+### Retrieval: one search per company for questions that name two (2026-12-11)
+- **Problem:** after reranking, comparisons were the worst type: 8 of 10 wrong by hand, and 4
+  of the 7 retrieval misses. One company often filled all five slots ("AWS or Google Cloud?"
+  retrieved only Alphabet), and the reranker made that worse (comparison Hit@5 40% -> 30%).
+- **Options:** let an LLM rewrite the question into sub-questions (a model call per question,
+  on a GPU busy with answering); detect the companies by name and run one search per company
+  with the same question, restricted to that company's filings; also filter by year (risky:
+  each 10-K repeats the prior year, so the answer may be in the next year's filing).
+- **Choice:** detect companies by name (`companies_in`: "AWS" is Amazon, "Google" Alphabet),
+  and when a question names two or more, search each company's filings separately (a Qdrant
+  payload filter for dense, a filter on BM25's ranking), rerank each, and interleave the
+  results. Year is left to the ranking. Single-company questions are unchanged. On the dev
+  set it triggers on exactly the 6 cross-company comparisons; the other 4 comparisons are one
+  company across two years, where one chunk usually holds both years.
+- **How many slots per company, picked on retrieval alone** (6 cross-company dev questions):
+
+  | Design | Evidence recall | Both companies' evidence found |
+  |---|---|---|
+  | No split (the rerank run) | 25% | 1 of 6 |
+  | Split, the 5 slots shared (3 + 2) | 17% | 0 of 6 |
+  | Split, 5 per company (10 excerpts) | **42%** | 1 of 6 |
+
+  Sharing 5 slots was worse than not splitting: searched alone, a company's evidence is often
+  3rd or 4th in its own list, past its share. Five each it is: two-company questions get 10
+  excerpts (prompts up to 4,600 tokens, inside the 8,192 context). Removing the other
+  company's name from each sub-query changed no rank.
+- **Evidence** (the eval run; rerank -> split-companies):
+
+  | | Hit@5 | MRR | Recall | Accuracy (judge) | By hand | Correct refusals | False refusals | p50 | p95 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | rerank | 50% | 0.38 | 48% | 47% | 50% | 89% | 41% | 3.4 s | 4.7 s |
+  | split-companies | 50% | **0.41** | **52%** | 59% | **56%** | 89% | **31%** | 3.5 s | 6.4 s |
+
+  Comparisons by hand: 20% -> 40% (amzn-2024-comparison-01 and msft-2024-comparison-01 became
+  right; none became wrong). Comparison evidence recall 25% -> 35%. Hit@5 can't move: it
+  counts the first 5 excerpts, and the second company's start at 2. Nothing else changed: the
+  35 other dev questions retrieved the same chunks and got the same answers.
+- **Failure tags:** ranking 8 -> 11, retrieval miss 7 -> 3, generation 1 -> 0. Every
+  comparison's evidence is now among its company's candidates; for 4, one side is still
+  below the 20 the reranker sees. The 3 misses left are paraphrases ("stock of goods", "R&D
+  bill").
+- **New risk: half the evidence invites a made-up half.** Two answers named the right winner
+  with a wrong figure for the company whose evidence was missing. msft-2025-comparison-02 gave
+  Alphabet's goodwill as $29,198 million: the opening row (Dec 31, 2023) of a table whose
+  2025 row is in the next chunk. nvda-2025-comparison-02 gave NVIDIA's R&D as $13,697
+  million, a figure in none of its 10 excerpts. Before the split, these questions were
+  refused. A citation check per figure would catch the second.
+- **The judge passed both.** Its rule says every figure in a comparison must be right, and
+  its reasons even note the wrong figure ("slightly misstates NVIDIA's R&D"), but it passed
+  them on the right winner. So the judge says 59% and the hand grade 56%. On the 18 answers
+  it has graded since it was fixed, it agreed on 15: 2 wrong answers passed, 1 right one
+  failed. The labels are now 63. Fixing the judge is a change of its own, rechecked on all
+  labels.
+- **Trade-offs:** two-company questions take about 6 s instead of 3 s (two reranks, double
+  the context); the rest are unchanged. One setting (`split_by_company`).
+- **Next:** the judge's leniency on comparison figures, since comparisons are where the gains
+  now are; then "R&D": BM25's tokenizer drops it, and all 3 dev questions that use it are
+  wrong.
+
+### Answer judge: each figure checked on its own, and a rule for "not in the excerpts" (2026-12-11)
+- **Problem:** the split-companies run showed the judge passing comparisons that name the
+  right winner with one wrong figure: Alphabet's goodwill from the wrong year, an NVIDIA R&D
+  figure found in no excerpt. Its reasons even named the wrong figure ("slightly misstates
+  NVIDIA's R&D"), and it passed them anyway. The prompt already said every figure must match.
+- **Options:** a rule that extracts numbers and compares them with the reference (brittle:
+  "$23.1 billion" for 23,074 million, differences, percentages); a second model call just for
+  figures; a separate field in the same reply, the fix that worked for "not in the excerpts".
+- **Choice:**
+  - The reply becomes `{reason, answers_question, figures_match, correct}`, and an answer is
+    correct only if all three are true. `figures_match` checks each figure for what the
+    question asks, both sides of a comparison, one by one; a value worked out from the
+    reference (difference, percentage change) matches, and figures given only as context
+    don't count. The reason must name any figure that doesn't match.
+  - The longer prompt made qwen3:8b pass a "the excerpts do not contain the specific dollar
+    amount" answer again. Hand grading already treats that as wrong whatever follows, so a
+    rule now does it without a model call, like refusals (`says_not_found`). It matches all 9
+    such hand labels and none of the 39 correct answers. The model's `answers_question`
+    stays as a backstop for wordings the rule misses.
+- **Evidence, the 63 hand labels** (two passes each; no verdict changed between passes):
+
+  | Judge | Agreement | kappa | Passed wrong | Failed correct |
+  |---|---|---|---|---|
+  | old prompt, qwen3:8b | 95% | 0.90 | 2 | 1 |
+  | new prompt, qwen3:8b | **97%** | **0.93** | **0** | 2 |
+  | new prompt, qwen3.5:4b | 97% | 0.93 | 0 | 2 |
+
+  (The old prompt's 95% is the sum of its earlier checks: 45 of 45, 13 of 14, 2 of 4.) The
+  two right answers qwen3:8b fails: aapl-2025-fact-02, for extra detail that's true (the
+  prompt says extra detail is fine), and nvda-2025-comparison-03, "increased by 142%" (the
+  prompt says a percentage change matches, but the model doesn't do the division).
+- **Evidence on answers it was never tuned on:** 27 correct hand-labelled answers, each with
+  one reference figure changed by 6% (`$5,282 million` -> `$5,599 million`), so all 27 are
+  wrong:
+
+  | Judge | Altered answers passed | Of them comparisons (5) |
+  |---|---|---|
+  | old prompt, qwen3:8b | 5 | 4 |
+  | new prompt, qwen3:8b | **3** | **2** |
+  | old prompt, qwen3.5:4b | 8 | 3 |
+  | new prompt, qwen3.5:4b | 1 | 0 |
+
+  One altered answer states the figure twice ("$11.0 billion [1] or $10,447 million") and
+  fools both. qwen3:8b's other two are the same question, where it calls 5,599 a match for
+  5,282. qwen3.5:4b did better on that one question; too thin a margin to make the answer
+  model grade itself, so qwen3:8b stays. The probes were answers written by qwen3.5:4b,
+  and it failed 26 of 27, which is some evidence against self-preference, if it's ever
+  reconsidered.
+- **Regraded runs** (judge / by hand): baseline 22 / 22%, structured-parser 19 / 19%,
+  sections 19 / 19%, hybrid 28 / 28%, rerank 44 / 50% (was 47 by the old judge),
+  split-companies 50 / 56% (was 59). The judge now errs only by failing right answers, so its
+  number is a lower bound. The gap between runs is the same either way (+6 points from rerank
+  to split-companies).
+- **Trade-offs:** answers the rule catches cost no model call; the prompt is longer. 63
+  labels take about 3.5 minutes. The judge is strict about wording a person would accept
+  (extra detail, a percentage instead of dollars); fixing that is another prompt change, to
+  be checked on new labels, not these.
