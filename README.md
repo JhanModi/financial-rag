@@ -3,6 +3,9 @@
 Ask questions about five companies' annual reports (10-K filings) and get answers that cite the
 exact passage, or an honest "that isn't in the filings".
 
+**Live demo:** https://financial-rag-2e8vc6qefxp2tldftdydmk.streamlit.app/ (free hosting: it may
+take a minute to wake up, and it answers 50 questions a day across all visitors).
+
 > This README doubles as the project's case study. Fill in each section as you go. The sections
 > marked *TODO* are placeholders, and the "Build order" section at the end can go once you're done.
 
