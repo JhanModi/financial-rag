@@ -55,6 +55,8 @@ class Settings:
     # A question naming two or more companies gets one search per company, each with its own
     # top_k (2 x top_k excerpts in all, at most), taking turns (retrieval.py). Needs no rebuild.
     split_by_company: bool = True
+    # Write out "R&D" and a few other abbreviations before searching (retrieval.py).
+    spell_out_abbreviations: bool = True
     collection_name: str = "filings"
 
     # Models

@@ -8,9 +8,6 @@ exact passage, or an honest "that isn't in the filings".
 
 ## Results
 
-*TODO: paste the output of `filings-rag report` here. Keep every row, including the changes that
-made things worse.*
-
 | Run | Change | Hit@5 | MRR | Evidence recall | Accuracy | Correct refusals | False refusals | p50 latency |
 |---|---|---|---|---|---|---|---|---|
 | baseline | basic parser, fixed 1,500-character chunks, dense top-5, qwen3.5:4b | 34% | 0.16 | 31% | 22% | 100% | 69% | 2.4 s |
@@ -19,21 +16,22 @@ made things worse.*
 | hybrid | + hybrid search: dense and BM25 (over source label and text), reciprocal rank fusion | 38% | 0.25 | 33% | 28% | 100% | 47% | 2.3 s |
 | rerank | + reranking: a cross-encoder (jina-reranker-v1-tiny-en, CPU) rescores the top 20 hybrid candidates | 50% | 0.38 | 48% | 44% | 89% | 41% | 3.4 s |
 | split-companies | + a question naming two companies gets one search per company, top 5 each (10 excerpts) | 50% | 0.41 | 52% | 50% | 89% | 31% | 3.5 s |
+| spell-out | + "R&D", "SG&A" and "PP&E" spelled out in the query before searching | 59% | 0.46 | 56% | 53% | 89% | 25% | 3.6 s |
 
 Accuracy is graded by the answer judge (qwen3:8b, local), and every answer is also graded by
-hand (`hand_correct` in each run file). The judge passes no wrong answer of the 63 hand-labelled
-ones, but fails 2 right ones that recur in the last two runs: one for extra (true) detail, one
+hand (`hand_correct` in each run file). The judge passes no wrong answer of the 66 hand-labelled
+ones, but fails 1 or 2 right ones that recur in the last runs: one for extra (true) detail, one
 for giving a change as "142%" instead of in dollars. So its accuracy is a lower bound: rerank
-is 50% by hand, split-companies 56%. The one correct refusal lost in rerank is a flag, not a
+is 50% by hand, split-companies 56%, spell-out 59%. The one correct refusal lost in rerank is a flag, not a
 hallucination: the answer says Microsoft didn't acquire Nintendo but doesn't mark itself a
 refusal.
 
-| Accuracy by hand | baseline | structured-parser | sections | hybrid | rerank | split-companies |
-|---|---|---|---|---|---|---|
-| All 32 answerable | 22% | 19% | 19% | 28% | 50% | **56%** |
-| Fact (9) | 44% | 44% | 56% | 67% | 100% | 100% |
-| Table (13) | 15% | 15% | 8% | 15% | 38% | 38% |
-| Comparison (10) | 10% | 0% | 0% | 10% | 20% | 40% |
+| Accuracy by hand | baseline | structured-parser | sections | hybrid | rerank | split-companies | spell-out |
+|---|---|---|---|---|---|---|---|
+| All 32 answerable | 22% | 19% | 19% | 28% | 50% | 56% | **59%** |
+| Fact (9) | 44% | 44% | 56% | 67% | 100% | 100% | 100% |
+| Table (13) | 15% | 15% | 8% | 15% | 38% | 38% | 46% |
+| Comparison (10) | 10% | 0% | 0% | 10% | 20% | 40% | 40% |
 
 **Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
 (41 dev, 23 holdout). Scores above are on the dev split.
@@ -59,34 +57,77 @@ comparisons span companies, and years matter.*
 ```
 EDGAR -> download -> HTML -> parse -> text -> chunk -> embed -> Qdrant
                                                                   |
-question -> companies named? -> per company (or once): dense top 50 + BM25 top 50
+question -> spell out R&D, SG&A, PP&E
+         -> companies named? -> per company (or once): dense top 50 + BM25 top 50
          -> fuse (RRF) -> rerank top 20 (cross-encoder) -> top 5 (5 per company if two)
          -> numbered excerpts -> LLM -> answer + [n] citations, or refusal
 ```
 
 ## What I tried
 
-*TODO: one short paragraph per experiment: what you changed, why, what moved in the table, and
-what you learned. The experiments that didn't work belong here too.*
+One change per eval run, on the 41 dev questions. Accuracy is by hand; the full reasoning and
+numbers for each are in `docs/decisions.md`.
+
+**Baseline (22%).** A basic HTML-to-text parser, fixed 1,500-character chunks, dense search
+for the top 5, and qwen3.5:4b. Retrieval found the evidence for only a third of the
+questions, and the model refused 69% of the answerable ones, mostly because the evidence
+wasn't in its excerpts.
+
+**Structured parser (19%) and section chunking (19%): worse, and kept.** Writing each table
+cell as a labelled row (`Research and development | 2025: $34,550`) and cutting chunks at
+10-K Items made the text cleaner but retrieval worse: chunks full of labelled figures look
+alike to the embedding model, so a few tables surfaced for many unrelated questions. I kept
+both because the next step depended on them: row labels are exactly what keyword search
+needs.
+
+**Hybrid search (28%).** BM25 over the source label and text, fused with dense search by
+reciprocal rank fusion. Table questions name a line item ("inventories", "operating income"),
+and BM25 finds them where embeddings don't. Hit@5 doubled from the sections run.
+
+**Answer judge and failure tags.** Before tuning further I made the score trustworthy: a local
+LLM judge (qwen3:8b), checked against hand grades, then tightened until it passed no wrong
+answer of 63. Tagging each wrong answer by the first stage that lost the evidence showed that
+most failures were ranking: the evidence was in the top 50 but not the top 5.
+
+**Reranker (50%).** A small cross-encoder (jina-reranker-v1-tiny-en, CPU) rescores the top 20
+fused candidates. I compared five rerankers on retrieval alone first; the tiny one tied for
+most accurate and was the fastest. The biggest jump of the project, for about 1 second per question.
+
+**Per-company search (56%).** "Did Apple or Microsoft spend more?" was one search, and one
+company usually took all 5 slots. Searching once per company (top 5 each) doubled comparison
+accuracy. Sharing the 5 slots between companies was tried first and was worse.
+
+**Spelled-out abbreviations (59%).** The filings say "research and development"; questions say
+"R&D", which BM25 can't match and the embeddings match weakly. Expanding three common
+abbreviations in the query fixed one retrieval miss outright and brought one side of two
+R&D comparisons into the excerpts (both still wrong: the other side ranks too low). A small,
+cheap rule, but it only covers the words I listed.
+
+**What's left.** Of the 13 wrong answers, 11 are ranking failures and 2 are paraphrases no
+search finds ("stock of goods" for inventories). Fact questions are at 100%; tables and
+comparisons are where the remaining points are. Week 2 stops here, by plan: the next gains
+(a larger reranker over more candidates, query rewriting) cost latency, and shipping the app
+comes first.
 
 ## Failure analysis
 
 Wrong answers out of 32 answerable dev questions, each tagged by the first pipeline stage that
 lost the evidence (`failure_type` and `failure_note` in each run file).
 
-| Failure type | hybrid | rerank | split-companies | Example |
-|---|---|---|---|---|
-| Ranking: among the candidates (top 50 of each list), below the top 5 | 15 | 8 | 11 | googl-2025-table-02: the FY2025 balance sheet at fused rank 39, never reaching the reranker's 20 |
-| Retrieval miss: in neither top-50 list | 7 | 7 | 3 | aapl-2025-table-01: "stock of goods" never matches "inventories" |
-| Generation: retrieved, then misread | 1 | 1 | 0 | msft-2024-comparison-01 (rerank): both companies retrieved; used Microsoft's FY2025 figure for FY2024 |
-| Parsing | 0 | 0 | 0 | every evidence quote is in some chunk |
-| Bad label | 0 | 0 | 0 | |
-| **Wrong in total** | **23** | **16** | **14** | |
+| Failure type | hybrid | rerank | split-companies | spell-out | Example |
+|---|---|---|---|---|---|
+| Ranking: among the candidates (top 50 of each list), below the top 5 | 15 | 8 | 11 | 11 | googl-2025-table-02: the FY2025 balance sheet at fused rank 39, never reaching the reranker's 20 |
+| Retrieval miss: in neither top-50 list | 7 | 7 | 3 | 2 | aapl-2025-table-01: "stock of goods" never matches "inventories" |
+| Generation: retrieved, then misread | 1 | 1 | 0 | 0 | msft-2024-comparison-01 (rerank): both companies retrieved; used Microsoft's FY2025 figure for FY2024 |
+| Parsing | 0 | 0 | 0 | 0 | every evidence quote is in some chunk |
+| Bad label | 0 | 0 | 0 | 0 | |
+| **Wrong in total** | **23** | **16** | **14** | **13** | |
 
 Reranking fixed most of the ranking failures it could see; of the 8 left, 7 never reached its 20
 candidates. Splitting by company turned the 4 comparison misses into ranking failures: searched
-alone, each company's evidence is in its top-50 lists, but often below its top 5. The 3 misses
-left are paraphrases ("stock of goods", "R&D bill"). When no evidence is retrieved, the model
+alone, each company's evidence is in its top-50 lists, but often below its top 5. Spelling out
+"R&D" fixed one of the 3 misses left ("R&D bill"); the other 2 are paraphrases ("stock of
+goods"). When no evidence is retrieved, the model
 mostly refuses, so most false refusals are right given what it saw. With one side of a
 comparison missing, though, it twice filled in a wrong figure instead. Details in
 `docs/decisions.md`.

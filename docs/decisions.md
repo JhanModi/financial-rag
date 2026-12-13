@@ -574,3 +574,38 @@ words, or change the decision and say why.
   labels take about 3.5 minutes. The judge is strict about wording a person would accept
   (extra detail, a percentage instead of dollars); fixing that is another prompt change, to
   be checked on new labels, not these.
+
+### Retrieval: spell out R&D, SG&A and PP&E in the query (2026-12-12)
+- **Problem:** the filings write "research and development"; three dev questions say "R&D",
+  and all three were wrong in split-companies. BM25 tokenizes "R&D" to tokens no row label
+  contains, and the embeddings match it weakly. `msft-2024-table-01` ("How big was
+  Microsoft's R&D bill?") found nothing and refused.
+- **Options:** query rewriting with the LLM (a second model call per question, about 1 to 2
+  seconds, and its own failure modes); adding "R&D" to the indexed text (a rebuild, and only
+  helps BM25); a fixed table of abbreviations expanded in the query.
+- **Choice:** the table: R&D, SG&A and PP&E, the abbreviations 10-K line items use, expanded
+  before every retrieval stage (`spell_out_abbreviations`). Whole-word, case-insensitive,
+  and "IPR&D" is left alone.
+- **Evidence:** dev split, against split-companies. Hit@5 50% → 59%, MRR 0.41 → 0.46,
+  evidence recall 52% → 56%, accuracy by hand 56% → 59% (tables 38% → 46%), false refusals
+  31% → 25%. All three changes are R&D questions; no other row changed retrieval or grade.
+  `msft-2024-table-01` is now right ($29,510 million). The two R&D comparisons now retrieve
+  one company each, but are still wrong: Apple's R&D row is 2nd in its first stage and 7th
+  after reranking; NVIDIA's is 28th, outside the 20 reranked, and the model gave NVIDIA's
+  total operating expenses ($16,405 million) as its R&D. Both tagged ranking.
+- **Trade-offs:** no measurable latency (p50 3.5 s → 3.6 s). It only knows the words listed;
+  a general fix is query rewriting, left for later.
+
+### Week 2 closed: where the pipeline stands (2026-12-12)
+- **Path:** baseline 22% → structured parser 19% → sections 19% → hybrid 28% → rerank 50%
+  → split-companies 56% → spell-out 59% (accuracy by hand, 32 answerable dev questions).
+  Retrieval Hit@5 34% → 59%. Facts are 9 of 9; tables 6 of 13; comparisons 4 of 10.
+- **What's wrong now:** 13 answers. 11 are ranking (evidence in the top 50, not the top 5),
+  2 are paraphrases no search finds. No generation, parsing or label failures.
+- **Not tried, on purpose:** chunk-size sweeps and a bigger answer model (qwen3:8b). The
+  failure tags say the remaining errors are ranking, not chunking or reading, and the cheap
+  ranking fixes are done. The next ones (reranking 50 candidates instead of 20, which found 1
+  more question's evidence on retrieval alone; LLM query rewriting) each add seconds per
+  question.
+- **Decision:** stop tuning and ship (Week 3). The pipeline settings are frozen as in this run;
+  the holdout gets scored once, on the deployed setup.

@@ -21,6 +21,10 @@ with its own share of 2k slots (k each for two companies), taking turns. Otherwi
 that matches best fills all k, and the answer model sees one side of the comparison. Sharing
 just k slots between them was worse: a company's evidence is often 3rd or 4th in its own list.
 
+Abbreviations (`spell_out_abbreviations`): "R&D" becomes "research and development" before
+any search, since the filings mostly spell it out and BM25's tokenizer drops single letters.
+The answer model still sees the question as asked.
+
 Week 2 idea still open, one change per eval run:
   - Year filters: the year in the question narrows the filings too. Riskier: each 10-K also
     reports the prior year, so the answer may sit in the next year's filing.
@@ -55,6 +59,25 @@ _COMPANY_PATTERNS = {
     ticker: re.compile(r"\b(?:" + "|".join(names) + r")\b", re.IGNORECASE)
     for ticker, names in COMPANY_NAMES.items()
 }
+
+
+# Abbreviations questions use where the filings mostly spell the words out.
+ABBREVIATIONS = {
+    "R&D": "research and development",
+    "SG&A": "selling, general and administrative",
+    "PP&E": "property and equipment",
+}
+_ABBREVIATION_PATTERNS = [
+    (re.compile(rf"(?<![A-Za-z]){re.escape(short)}(?![A-Za-z])", re.IGNORECASE), words)
+    for short, words in ABBREVIATIONS.items()
+]
+
+
+def spell_out(query: str) -> str:
+    """The query with ABBREVIATIONS written out. "IPR&D" is left alone."""
+    for pattern, words in _ABBREVIATION_PATTERNS:
+        query = pattern.sub(words, query)
+    return query
 
 
 def companies_in(question: str) -> list[str]:
@@ -120,6 +143,8 @@ class Retriever:
             raise ValueError("The query is empty.")
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}.")
+        if self.settings.spell_out_abbreviations:
+            query = spell_out(query)
         if ticker is None and self.settings.split_by_company:
             tickers = companies_in(query)
             if len(tickers) > 1:

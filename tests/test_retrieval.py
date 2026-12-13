@@ -8,6 +8,7 @@ from filings_rag.retrieval import (
     companies_in,
     keyword_text,
     reciprocal_rank_fusion,
+    spell_out,
 )
 from filings_rag.schema import Chunk
 
@@ -270,3 +271,32 @@ def test_each_company_is_reranked_on_its_own(filings, embedder):
     [(_, apple), (_, microsoft)] = reranker.calls
     assert apple and all("(AAPL)" in text for text in apple)
     assert microsoft and all("(MSFT)" in text for text in microsoft)
+
+
+# --- abbreviations -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("query", "spelled"),
+    [
+        (
+            "How big was Microsoft's R&D bill?",
+            "How big was Microsoft's research and development bill?",
+        ),
+        ("r&d in 2024", "research and development in 2024"),
+        ("Apple's SG&A", "Apple's selling, general and administrative"),
+        ("IPR&D impairments", "IPR&D impairments"),
+        ("No abbreviations here", "No abbreviations here"),
+    ],
+)
+def test_spell_out(query, spelled):
+    assert spell_out(query) == spelled
+
+
+def test_an_abbreviated_question_finds_the_spelled_out_row(filings, embedder):
+    question = "Apple R&D in 2024"
+    with Retriever(replace(filings, retrieval="bm25"), embedder) as retriever:
+        assert retriever.search(question, k=1)[0].chunk.id == "AAPL_2024_00001"
+    settings = replace(filings, retrieval="bm25", spell_out_abbreviations=False)
+    with Retriever(settings, embedder) as retriever:
+        assert retriever.search(question, k=1)[0].chunk.id != "AAPL_2024_00001"
