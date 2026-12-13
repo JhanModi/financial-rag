@@ -63,8 +63,33 @@ What the metrics mean:
 
 ## Problem
 
-*TODO: why 10-K question answering is hard. Documents are long, key numbers sit in tables,
-comparisons span companies, and years matter.*
+A 10-K holds a company's audited figures and its own account of its risks, but finding one
+answer means searching a long document, and a model answering from memory gives figures nobody
+can check. The ten filings here are
+47,000 to 86,000 words each (3,211 chunks in all), far too much to hand a model at once, so a
+search has to find the few passages that hold the answer. Several things make that hard:
+
+- **The numbers sit in tables.** Revenue, R&D and inventories are table rows, and plain text
+  extraction loses which column a number belongs to. Once labelled, table rows look alike to
+  an embedding model: in an early run, one stock-performance table came up for 7 of the 41 dev
+  questions.
+- **The same label means different things.** "Accounts payable" is a balance in the balance
+  sheet and a change in the cash-flow statement. Asked how Apple's payables changed, both
+  hosted models answered from the cash-flow rows (6,020 and 902, in millions), saying payables
+  fell, when the balances show they rose from $68,960 million to $69,860 million.
+- **Years are slippery.** Each company's fiscal year ends at a different time: Apple's in late
+  September, Microsoft's on June 30, NVIDIA's in late January (its fiscal 2025 is mostly
+  calendar 2024), Amazon's and Alphabet's on December 31. Each filing also repeats the prior
+  years' figures, so Apple's FY2024 R&D appears in 8 chunks across two filings, right next to
+  other years' numbers.
+- **Questions don't use the filings' words.** People write "R&D" and "stock of goods"; the
+  filings say "research and development" and "inventories".
+- **Comparisons span companies.** "Did Apple or Microsoft spend more?" needs a passage from
+  each, and a single search tends to return only one company's.
+
+A wrong number is worse than no answer, so the system answers only from the passages it
+retrieved, cites each one, and says so when they don't hold the answer. The eval measures both
+sides of that: refusing when the filings lack the answer, and refusing when they have it.
 
 ## Architecture
 
@@ -148,7 +173,33 @@ comparison missing, though, it twice filled in a wrong figure instead. Details i
 
 ## Limitations
 
-*TODO*
+- **It gets about 4 in 10 answerable questions wrong.** 59% by hand on the dev set: facts 9 of
+  9, tables 6 of 13, comparisons 4 of 10. 11 of the 13 failures are ranking: the evidence is
+  among the candidates but not in the 5 excerpts the model sees.
+- **It refuses too often.** With gpt-oss-20b, 12 of the 32 answerable dev questions (38%) get
+  "the excerpts don't say", each time because some of the evidence wasn't among its
+  excerpts. That's the safe failure, but still a failure.
+- **The eval set is small and tuned on.** 64 questions (41 dev, 23 holdout), written and
+  graded by one person. With 32 answerable dev questions, one question is 3 points, and the
+  95% interval around 59% is about 42% to 74%. Every change was kept because it helped those
+  41 questions; the holdout, scored once at the end, shows how much of that carries over.
+- **The grades are one person's.** The accuracy quoted is by hand. The LLM judge is a check,
+  not the measure: of 107 hand-labelled answers it passes one wrong one and fails a few right
+  ones.
+- **Narrow coverage.** Five companies, FY2024 and FY2025 10-Ks only: no quarterly reports,
+  earnings calls or amendments. A new filing means `download`, `build-index` and a redeploy.
+- **Some fixes are hand-written lists.** Splitting comparisons only knows the five companies'
+  names and a few aliases, and only R&D, SG&A and PP&E are spelled out. Other abbreviations and
+  paraphrases still miss.
+- **The model does the arithmetic.** Differences and percentages are worked out by the answer
+  model, not by code. No dev failure came from that, but nothing checks it.
+- **Each question stands alone.** There is no chat history, so follow-ups ("and in 2024?") need
+  the full question.
+- **The public app is rate-limited and on free hosting.** 50 questions a day across all
+  visitors and 10 an hour per visitor; the counts live in memory and reset on restart, and
+  reloading the page starts a new visitor. Groq's 8,000 tokens a minute can make back-to-back
+  questions wait up to 30 seconds, and the app sleeps after 12 hours without visits.
+- **Not investment advice.** Answers can be wrong; the cited excerpts are there to be checked.
 
 ## Running it
 

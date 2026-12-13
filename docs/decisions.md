@@ -646,8 +646,9 @@ words, or change the decision and say why.
   ("$252,665 (as reported)"). Its refusals turn into partial answers that say the other
   company's figure isn't in the excerpts, which are still wrong.
   "Wrong figure stated" counts wrong answers that give a figure rather than refusing or
-  saying it's missing: qwen3.5:4b's three are a wrong subtraction, another year's goodwill,
-  and NVIDIA's total operating expenses as its R&D.
+  saying it's missing: qwen3.5:4b's three are a payables change worked out from the
+  cash-flow statement instead of the balance sheet, another year's goodwill, and NVIDIA's
+  total operating expenses as its R&D.
 - **Choice:** gpt-oss-20b. Same accuracy as the local model, refuses every unanswerable
   question, and where the local model guessed a figure, it mostly refuses instead. Groq gives each
   model its own free limits (1,000 requests a day, 8,000 tokens a minute), so 120b would cost
