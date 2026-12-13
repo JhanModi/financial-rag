@@ -3,7 +3,12 @@ from dataclasses import replace
 import pytest
 
 from filings_rag.indexing import BUILD_SETTINGS, build_index
-from filings_rag.retrieval import Retriever, keyword_text, reciprocal_rank_fusion
+from filings_rag.retrieval import (
+    Retriever,
+    companies_in,
+    keyword_text,
+    reciprocal_rank_fusion,
+)
 from filings_rag.schema import Chunk
 
 CHUNKS = [
@@ -194,3 +199,74 @@ def test_no_reranker_is_loaded_unless_configured(filings, embedder, monkeypatch)
     with Retriever(reranked(filings), embedder):
         pass
     assert loaded == ["fake"]
+
+
+# --- questions about several companies ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("question", "tickers"),
+    [
+        ("Did Apple or Microsoft spend more on R&D?", ["AAPL", "MSFT"]),
+        ("Who had more goodwill, Microsoft or Apple?", ["MSFT", "AAPL"]),  # order of mention
+        ("Which earned more, AWS or Google Cloud?", ["AMZN", "GOOGL"]),
+        ("What two segments make up Google in Alphabet\u2019s report?", ["GOOGL"]),
+        ("How big was NVIDIA\u2019s workforce?", ["NVDA"]),
+        ("What did Microsoft pay for Nintendo?", ["MSFT"]),
+        ("How much pineapple juice was sold?", []),
+    ],
+)
+def test_companies_in_finds_the_companies_a_question_names(question, tickers):
+    assert companies_in(question) == tickers
+
+
+@pytest.mark.parametrize("mode", ["dense", "bm25", "hybrid"])
+def test_a_ticker_restricts_the_search_to_that_company(filings, embedder, mode):
+    with Retriever(replace(filings, retrieval=mode), embedder) as retriever:
+        results = retriever.search("research and development", k=4, ticker="MSFT")
+    assert [r.chunk.id for r in results] == ["MSFT_2024_00001"]
+
+
+QUESTION = "Did Apple or Microsoft spend more on research and development in 2024?"
+
+
+def test_each_company_named_gets_its_own_k_taking_turns(filings, embedder):
+    with Retriever(replace(filings, retrieval="bm25"), embedder) as retriever:
+        results = retriever.search(QUESTION, k=3)
+    ids = [r.chunk.id for r in results]
+    # Apple's 3, Microsoft's 1 (it has no more), interleaved.
+    assert ids[:2] == ["AAPL_2024_00001", "MSFT_2024_00001"]
+    assert sorted(ids[2:]) == ["AAPL_2024_00002", "AAPL_2024_00003"]
+
+
+def test_three_companies_share_twice_k(filings, embedder, monkeypatch):
+    with Retriever(replace(filings, retrieval="bm25"), embedder) as retriever:
+        asked = []
+        monkeypatch.setattr(
+            retriever, "search", lambda q, k, ticker=None: asked.append((ticker, k)) or []
+        )
+        Retriever._by_company(retriever, "q", 5, ["AAPL", "MSFT", "NVDA"])
+    assert asked == [("AAPL", 4), ("MSFT", 4), ("NVDA", 4)]
+
+
+def test_the_company_named_first_goes_first(filings, embedder):
+    question = "Did Microsoft or Apple spend more on research and development in 2024?"
+    with Retriever(replace(filings, retrieval="bm25"), embedder) as retriever:
+        results = retriever.search(question, k=2)
+    assert [r.chunk.id for r in results][:2] == ["MSFT_2024_00001", "AAPL_2024_00001"]
+
+
+def test_splitting_by_company_can_be_turned_off(filings, embedder):
+    settings = replace(filings, retrieval="bm25", split_by_company=False)
+    with Retriever(settings, embedder) as retriever:
+        results = retriever.search(QUESTION, k=3)
+        assert results == retriever._bm25(QUESTION, 3)
+
+
+def test_each_company_is_reranked_on_its_own(filings, embedder):
+    reranker = FakeReranker()
+    with Retriever(reranked(filings), embedder, reranker) as retriever:
+        retriever.search(QUESTION, k=2)
+    [(_, apple), (_, microsoft)] = reranker.calls
+    assert apple and all("(AAPL)" in text for text in apple)
+    assert microsoft and all("(MSFT)" in text for text in microsoft)

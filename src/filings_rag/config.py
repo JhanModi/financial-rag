@@ -52,6 +52,9 @@ class Settings:
     # 50 candidates or of bge-reranker-base, at about 1 s instead of 3 s or 18 s.
     reranker: str = "jinaai/jina-reranker-v1-tiny-en"
     rerank_candidates: int = 20
+    # A question naming two or more companies gets one search per company, each with its own
+    # top_k (2 x top_k excerpts in all, at most), taking turns (retrieval.py). Needs no rebuild.
+    split_by_company: bool = True
     collection_name: str = "filings"
 
     # Models

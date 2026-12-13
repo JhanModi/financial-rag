@@ -15,15 +15,25 @@ An embedding model encodes question and chunk separately and compares two vector
 cross-encoder reads them together, so it can check that the chunk is about the company, year
 and line item asked. Too slow to run over every chunk, so it only reorders the candidates.
 
+A question that names two or more companies ("Did Apple or Microsoft spend more on R&D?") is
+split by company (`split_by_company`): one search per company, restricted to its filings, each
+with its own share of 2k slots (k each for two companies), taking turns. Otherwise the company
+that matches best fills all k, and the answer model sees one side of the comparison. Sharing
+just k slots between them was worse: a company's evidence is often 3rd or 4th in its own list.
+
 Week 2 idea still open, one change per eval run:
-  - Metadata filters: detect the company and year in the question, and search only those.
+  - Year filters: the year in the question narrows the filings too. Riskier: each 10-K also
+    reports the prior year, so the answer may sit in the next year's filing.
 """
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any, Protocol
+
+from qdrant_client import models
 
 from filings_rag.bm25 import BM25Index
 from filings_rag.config import Settings
@@ -32,6 +42,29 @@ from filings_rag.indexing import BUILD_SETTINGS, Embedder, build_info, load_embe
 from filings_rag.schema import Chunk, RetrievedChunk
 
 RETRIEVAL_MODES = ("dense", "bm25", "hybrid")
+
+# The names a question may use for each company, matched as whole words, case ignored.
+COMPANY_NAMES = {
+    "AAPL": ("apple", "aapl"),
+    "MSFT": ("microsoft", "msft"),
+    "NVDA": ("nvidia", "nvda"),
+    "AMZN": ("amazon", "amzn", "aws"),
+    "GOOGL": ("alphabet", "google", "googl"),
+}
+_COMPANY_PATTERNS = {
+    ticker: re.compile(r"\b(?:" + "|".join(names) + r")\b", re.IGNORECASE)
+    for ticker, names in COMPANY_NAMES.items()
+}
+
+
+def companies_in(question: str) -> list[str]:
+    """The tickers of the companies a question names, in the order it first names them."""
+    found = []
+    for ticker, pattern in _COMPANY_PATTERNS.items():
+        match = pattern.search(question)
+        if match:
+            found.append((match.start(), ticker))
+    return [ticker for _, ticker in sorted(found)]
 
 
 class Reranker(Protocol):
@@ -78,25 +111,43 @@ class Retriever:
         if settings.reranker:
             self.reranker = reranker or load_reranker(settings)
 
-    def search(self, query: str, k: int) -> list[RetrievedChunk]:
-        """The k most relevant chunks for `query`, best first."""
+    def search(self, query: str, k: int, ticker: str | None = None) -> list[RetrievedChunk]:
+        """The k most relevant chunks for `query`, best first; only `ticker`'s, if given.
+
+        A query naming several companies gets up to 2k, split between them (_by_company).
+        """
         if not query.strip():
             raise ValueError("The query is empty.")
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}.")
+        if ticker is None and self.settings.split_by_company:
+            tickers = companies_in(query)
+            if len(tickers) > 1:
+                return self._by_company(query, k, tickers)
         if self.reranker is None:
-            return self._first_stage(query, k)
-        candidates = self._first_stage(query, max(k, self.settings.rerank_candidates))
+            return self._first_stage(query, k, ticker)
+        candidates = self._first_stage(query, max(k, self.settings.rerank_candidates), ticker)
         return self._rerank(query, candidates, k)
 
-    def _first_stage(self, query: str, k: int) -> list[RetrievedChunk]:
+    def _by_company(self, query: str, k: int, tickers: list[str]) -> list[RetrievedChunk]:
+        """One search per company, the same question each time, each returning its share of
+        2k: k for two companies, 4 each of 10 for three. The companies take turns, in the order
+        the question names them: 1st of A, 1st of B, 2nd of A, and so on."""
+        share = -(-2 * k // len(tickers))  # 2k / companies, rounded up
+        results = [self.search(query, share, ticker) for ticker in tickers]
+        merged: list[RetrievedChunk] = []
+        for rank in range(share):
+            merged.extend(found[rank] for found in results if rank < len(found))
+        return merged[: 2 * k]
+
+    def _first_stage(self, query: str, k: int, ticker: str | None = None) -> list[RetrievedChunk]:
         """The k best chunks by the retrieval mode alone."""
         if self.settings.retrieval == "dense":
-            return self._dense(query, k)
+            return self._dense(query, k, ticker)
         if self.settings.retrieval == "bm25":
-            return self._bm25(query, k)
+            return self._bm25(query, k, ticker)
         n = max(k, self.settings.hybrid_candidates)
-        dense, keyword = self._dense(query, n), self._bm25(query, n)
+        dense, keyword = self._dense(query, n, ticker), self._bm25(query, n, ticker)
         fused = reciprocal_rank_fusion(
             [[r.chunk.id for r in dense], [r.chunk.id for r in keyword]], self.settings.rrf_k
         )
@@ -112,19 +163,30 @@ class Retriever:
         order = sorted(range(len(candidates)), key=lambda i: scores[i], reverse=True)
         return [RetrievedChunk(chunk=candidates[i].chunk, score=scores[i]) for i in order[:k]]
 
-    def _dense(self, query: str, k: int) -> list[RetrievedChunk]:
+    def _dense(self, query: str, k: int, ticker: str | None = None) -> list[RetrievedChunk]:
         [vector] = self.embedder.query_embed(query)
+        only = None
+        if ticker is not None:
+            match = models.MatchValue(value=ticker)
+            only = models.Filter(must=[models.FieldCondition(key="ticker", match=match)])
         hits = self.client.query_points(
-            self.settings.collection_name, query=[float(x) for x in vector], limit=k
+            self.settings.collection_name,
+            query=[float(x) for x in vector],
+            query_filter=only,
+            limit=k,
         ).points
         return [RetrievedChunk(chunk=Chunk.from_dict(hit.payload), score=hit.score) for hit in hits]
 
-    def _bm25(self, query: str, k: int) -> list[RetrievedChunk]:
+    def _bm25(self, query: str, k: int, ticker: str | None = None) -> list[RetrievedChunk]:
         assert self.keywords is not None
-        return [
+        # For one company, rank every matching chunk and keep that company's: a few ms.
+        hits = self.keywords.search(query, k if ticker is None else len(self.chunks))
+        found = [
             RetrievedChunk(chunk=self.chunks[doc], score=score)
-            for doc, score in self.keywords.search(query, k)
+            for doc, score in hits
+            if ticker is None or self.chunks[doc].ticker == ticker
         ]
+        return found[:k]
 
     def _all_chunks(self) -> list[Chunk]:
         chunks, offset = [], None
