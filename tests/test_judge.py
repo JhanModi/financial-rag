@@ -16,13 +16,15 @@ from filings_rag.llm import Usage
 
 
 class FakeLLM:
-    """Says "correct" when the answer contains the reference's first word, and that it doesn't
-    answer when it says "don't contain". Records calls. `honest_non_answers` makes it also tick
-    `correct` for a non-answer, the mistake small judges made."""
+    """Says "correct" when the answer contains the reference's first word, that it doesn't
+    answer when it says "don't contain", and that a figure is off when it says "off". Records
+    calls. `honest_non_answers` makes it also tick `correct` for a non-answer, and
+    `right_winner_passes` for a wrong figure: the mistakes small judges made."""
 
-    def __init__(self, honest_non_answers=False):
+    def __init__(self, honest_non_answers=False, right_winner_passes=False):
         self.calls = []
         self.honest_non_answers = honest_non_answers
+        self.right_winner_passes = right_winner_passes
 
     def structured(self, system, user, schema):
         self.calls.append((system, user, schema))
@@ -30,8 +32,18 @@ class FakeLLM:
         answer = user.split("<candidate_answer>")[1].split("</candidate_answer>")[0]
         figure = reference.split()[0]
         answers = "don't contain" not in answer
-        correct = figure in answer or (not answers and self.honest_non_answers)
-        reply = schema(reason=f"looked for {figure}", answers_question=answers, correct=correct)
+        figures = "off" not in answer
+        correct = (
+            figure in answer
+            or (not answers and self.honest_non_answers)
+            or (not figures and self.right_winner_passes)
+        )
+        reply = schema(
+            reason=f"looked for {figure}",
+            answers_question=answers,
+            figures_match=figures,
+            correct=correct,
+        )
         return reply, Usage(10, 5, 1, "x")
 
 
@@ -67,12 +79,52 @@ def test_a_refusal_is_wrong_without_a_model_call(judge, llm):
     assert llm.calls == []
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The provided excerpts do not contain the 2025 figure.",
+        "The excerpts don\u2019t state how many people work at Amazon; 2024 was 1,556,000.",
+        "NVIDIA's workforce size is not explicitly stated in the provided excerpts.",
+        "The filings do not disclose that amount.",
+    ],
+)
+def test_saying_the_excerpts_lack_it_is_wrong_without_a_model_call(judge, llm, answer):
+    verdict = judge.grade("How many employees?", "1,576,000", answer)
+    assert verdict.correct is False
+    assert llm.calls == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Apple had about 164,000 employees [1].",
+        "Revenue rose; the text shows growth in every segment.",
+        "The 10-K states R&D of $31,370 million.",
+    ],
+)
+def test_ordinary_answers_go_to_the_model(judge, llm, answer):
+    judge.grade("Q?", "164,000", answer)
+    assert len(llm.calls) == 1
+
+
 def test_an_answer_saying_the_excerpts_lack_it_is_wrong_even_if_marked_correct(settings):
     # refused=False: the answerer didn't flag it, but the text is still a non-answer.
     judge = Judge(settings, llm=FakeLLM(honest_non_answers=True))
     answer = "The excerpts don't contain the 2024 figure; 2023 was $31,370 million."
     verdict = judge.grade("R&D in 2024?", "$31,370 million", answer, refused=False)
     assert verdict.correct is False
+
+
+def test_a_wrong_figure_is_wrong_even_with_the_right_winner(settings):
+    judge = Judge(settings, llm=FakeLLM(right_winner_passes=True))
+    answer = "Microsoft spent more: $32,488 million against NVIDIA's off-figure $13,697 million."
+    verdict = judge.grade("Who spent more on R&D?", "Microsoft: $32,488 million", answer)
+    assert verdict.correct is False
+
+
+def test_the_prompt_checks_both_sides_of_a_comparison():
+    assert "figures_match" in JUDGE_PROMPT
+    assert "check both sides" in JUDGE_PROMPT
 
 
 def test_the_prompt_says_a_missing_answer_is_never_correct():
@@ -91,7 +143,7 @@ def test_the_judge_runs_on_judge_model(settings, monkeypatch):
 
 def test_the_verdict_gives_its_reason_before_deciding():
     properties = list(VerdictSchema.model_json_schema()["properties"])
-    assert properties == ["reason", "answers_question", "correct"]
+    assert properties == ["reason", "answers_question", "figures_match", "correct"]
 
 
 # --- agreement with hand labels ----------------------------------------------------------------

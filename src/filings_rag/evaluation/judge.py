@@ -1,8 +1,10 @@
 """Grade whether an answer is correct, against the eval set's reference answer.
 
 An LLM judge, because answers state the same fact many ways ("$2.3 billion", "$2,315 million")
-and explain in their own words, which rules can't follow. One rule needs no model: a refusal to
-an answerable question is wrong.
+and explain in their own words, which rules can't follow. Two rules need no model: a refusal of
+an answerable question is wrong, and so is an answer saying the excerpts don't contain the
+answer (a refusal the answer model didn't flag). The model checks that too, but a longer prompt
+made qwen3:8b pass one again; the rule doesn't drift.
 
 The judge sees the question, the reference answer and the candidate answer, not the excerpts.
 It grades correctness against the reference, not faithfulness to the sources (generation.py
@@ -16,6 +18,7 @@ answers in data/eval/judge_labels.jsonl and reports how often the judge agrees.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -29,36 +32,62 @@ You grade answers to questions about companies' annual reports (10-K filings). Y
 question, a reference answer that is known to be correct, and a candidate answer. The question \
 has an answer: the reference.
 
-Decide two things, in order.
+Decide three things, in order.
 
 1. answers_question: does the candidate give an answer to the question asked? It does not if \
 it says the excerpts, filings or sources don't contain, state, show or provide the information, \
 even when it adds related figures (another year, another item) or explains what is missing. \
 Saying the answer is missing is never correct here, because the reference shows it exists.
 
-2. correct: if it answers, does it give the same key facts as the reference?
-- The same figures, for the same company and period. Wording, length and citation markers \
-like [2] don't matter.
-- A figure may be written differently but must be the same value: "$2.3 billion" matches \
-"$2,315 million" (rounded), and "approximately 1.2 million" matches "1,204,000". A figure from \
-another year, another line item or another company is wrong, however close it is.
-- Every figure the candidate states must agree with the reference. Extra correct detail is \
-fine; an extra wrong figure makes the answer wrong.
-- For a comparison, the candidate must get the outcome right (which is larger, or the size and \
-direction of the change), and every figure it gives.
+2. figures_match: check each figure the candidate gives for what the question asks about, one \
+by one, for every company and period in the question. Each must have the reference's value.
+- The same value may be written differently: "$2.3 billion" matches "$2,315 million" \
+(rounded), and "approximately 1.2 million" matches "1,204,000". A figure worked out from the \
+reference's figures also matches: their difference, or the percentage change between them.
+- A different value does not match, however close, and neither does a figure from another \
+year, line item or company used in place of the one asked, even if the candidate says which \
+year it is.
+- In a comparison, check both sides. One wrong figure means false, even when the candidate \
+still names the right winner.
+- Figures given only as extra context, such as an earlier year beside the one asked, don't \
+count. If the candidate gives no figures, this is true.
 
-Give a one-sentence reason first, then answers_question, then correct."""
+3. correct: does the candidate give the reference's answer? Wording, length and citation \
+markers like [2] don't matter, and extra correct detail is fine. For a comparison, it must get \
+the outcome right: which is larger, or the direction and size of the change. It needn't repeat \
+every figure in the reference if what it says answers the question.
+
+Give a one-sentence reason first that names any figure that doesn't match, then \
+answers_question, figures_match and correct."""
+
+
+# "The provided excerpts do not contain ...", "... is not explicitly stated in the excerpts".
+SAYS_NOT_FOUND = re.compile(
+    r"\b(?:excerpts?|filings?|sources?|text|documents?|10-K)\b[^.]{0,40}?"
+    r"\b(?:do(?:es)?\s+not|don['\u2019]t|doesn['\u2019]t)\s+"
+    r"(?:contain|state|provide|include|disclose|show|mention|specify|report)\b"
+    r"|\bnot\s+(?:explicitly\s+)?(?:stated|provided|given|disclosed|reported|included)\s+in\s+"
+    r"the\s+(?:provided\s+)?(?:excerpts?|filings?|sources?|text)\b",
+    re.IGNORECASE,
+)
+
+
+def says_not_found(answer: str) -> bool:
+    """Does the answer say the excerpts don't have the information?"""
+    return SAYS_NOT_FOUND.search(answer) is not None
 
 
 class VerdictSchema(BaseModel):
-    """The judge's reply. The reason comes first so the model explains before it decides, and
-    answers_question is asked on its own: folded into `correct`, small models graded "the
-    excerpts don't contain it" as a correct, honest answer."""
+    """The judge's reply. The reason comes first so the model explains before it decides. Two
+    checks are asked on their own because, folded into `correct`, they lost to the overall
+    impression: answers_question (it passed "the excerpts don't contain it" as honest), and
+    figures_match (it passed comparisons with the right winner and one wrong figure)."""
 
     model_config = ConfigDict(extra="forbid")
 
     reason: str
     answers_question: bool
+    figures_match: bool
     correct: bool
 
 
@@ -76,11 +105,14 @@ class Judge:
     def grade(self, question: str, reference: str, answer: str, refused: bool = False) -> Verdict:
         if refused:
             return Verdict(False, "Refused a question the filings answer.")
+        if says_not_found(answer):
+            return Verdict(False, "Says the excerpts don't contain the answer; the filings do.")
         reply, _usage = self.llm.structured(
             JUDGE_PROMPT, build_judge_prompt(question, reference, answer), VerdictSchema
         )
-        # A non-answer is wrong even if the model also ticked `correct` for being honest.
-        return Verdict(reply.answers_question and reply.correct, reply.reason)
+        # A non-answer, or a wrong figure, is wrong even if the model also ticked `correct`.
+        correct = reply.answers_question and reply.figures_match and reply.correct
+        return Verdict(correct, reply.reason)
 
 
 def build_judge_prompt(question: str, reference: str, answer: str) -> str:
