@@ -662,3 +662,26 @@ words, or change the decision and say why.
 - **Trade-offs:** latency in the app is 1.7 to 3.3 s per question, most of it the local
   search. Back to back, a comparison question (about 5,000 tokens) can hit the 8,000 tokens a
   minute limit; the client waits and retries, up to 30 s at a time.
+
+### Holdout scored once: 88% by hand (2026-12-13)
+- **What:** the 23 held-out questions, run once on the deployed setup (spell-out pipeline,
+  gpt-oss-20b on Groq), after tuning stopped. Nothing was changed after seeing the result.
+- **Result:** 15 of 17 answerable right by hand (facts 7 of 7, tables 5 of 6, comparisons 3
+  of 4); all 6 unanswerable refused; false refusals 12%; Hit@5 71%, MRR 0.51. The judge
+  gives 59%: it failed 5 right answers (three figures rounded to billions as the filing's own
+  Item 7 text rounds them, one with extra true detail, one giving the gap without both totals)
+  and passed no wrong one.
+- **The two failures:** both refusals, both ranking. aapl-2025-table-02: the cash-flow PP&E
+  row at fused rank 30, outside the 20 reranked. msft-2025-comparison-01: the two headcount
+  sentences at BM25 ranks 32 and 33, but dense ranks 64 and 180, so fusion drops them below
+  the 20 reranked.
+- **Reading it:** higher than dev's 59%, so no sign that tuning on dev overfit. With 17
+  questions the 95% interval is 66% to 97%, and the gap to dev could be chance (Fisher's
+  exact test, p = 0.05). The held-out questions also suit retrieval better: three table
+  answers come from an Item 7 sentence giving the figure in billions, while four of the seven
+  dev table failures are balance-sheet rows with no such sentence. The evidence lists only
+  name the table figures, so Hit@5 counts those three as misses; the labels stay as written,
+  since changing them after scoring would be tuning on the holdout.
+- **Overall:** 34 of 49 answerable questions (69%), dev and holdout together. 13 of the 15
+  failures are ranking, so ranking is still where the next gains are.
+- **Judge:** 15 new hand labels (122 in all).

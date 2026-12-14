@@ -6,9 +6,6 @@ exact passage, or an honest "that isn't in the filings".
 **Live demo:** https://financial-rag-2e8vc6qefxp2tldftdydmk.streamlit.app/ (free hosting: it may
 take a minute to wake up, and it answers 50 questions a day across all visitors).
 
-> This README doubles as the project's case study. Fill in each section as you go. The sections
-> marked *TODO* are placeholders, and the "Build order" section at the end can go once you're done.
-
 ## Results
 
 | Run | Change | Hit@5 | MRR | Evidence recall | Accuracy | Correct refusals | False refusals | p50 latency |
@@ -22,16 +19,19 @@ take a minute to wake up, and it answers 50 questions a day across all visitors)
 | spell-out | + "R&D", "SG&A" and "PP&E" spelled out in the query before searching | 59% | 0.46 | 56% | 53% | 89% | 25% | 3.6 s |
 | groq-gpt-oss-20b | spell-out, answers from gpt-oss-20b on Groq's free plan (the deployed app) | 59% | 0.46 | 56% | 53% | 100% | 38% | 2 to 3 s* |
 | groq-gpt-oss-120b | spell-out, answers from gpt-oss-120b on Groq's free plan | 59% | 0.46 | 56% | 53% | 100% | 28% | 2 to 3 s* |
+| **holdout** | the deployed setup (groq-gpt-oss-20b), scored once on the 23 held-out questions | 71% | 0.51 | 71% | 59% | 100% | 12% | 2 to 3 s* |
 
 \* Back to back, the eval hits Groq's free limit of 8,000 tokens a minute, so its own p50 is 17
-s, mostly waiting. Questions spaced 20 seconds apart took 1.7 to 3.3 s, most of it the search.
+s (19 s on the holdout), mostly waiting. Questions spaced 20 seconds apart took 1.7 to 3.3 s, most of it the search.
 
 Accuracy is graded by the answer judge (qwen3:8b, local), and every answer is also graded by
-hand (`hand_correct` in each run file). Of the 107 hand-labelled answers, the judge passes one
+hand (`hand_correct` in each run file). Of the 122 hand-labelled answers, the judge passes one
 wrong one (a figure with no units, "$252,665", for $252,665 million) and fails a few right
 ones that recur: one for extra (true) detail, one for giving a change as "142%" instead of in
-dollars, one for "$4,400 million" where the filing says "$4.4 billion". So its accuracy is
-roughly a lower bound: rerank is 50% by hand, split-companies 56%, spell-out 59%. The one correct refusal lost in rerank is a flag, not a
+dollars, one for "$4,400 million" where the filing says "$4.4 billion", and on the holdout,
+three figures rounded to billions the way the filing's own text rounds them. So its accuracy is
+roughly a lower bound: rerank is 50% by hand, split-companies 56%, spell-out 59%, the holdout
+88%. The one correct refusal lost in rerank is a flag, not a
 hallucination: the answer says Microsoft didn't acquire Nintendo but doesn't mark itself a
 refusal.
 
@@ -48,8 +48,22 @@ answer model can't fix them. It refuses more (38% false refusals against 25%) bu
 figure once, against three times for qwen3.5:4b. gpt-oss-120b adds one wrong answer (missing units). The app uses gpt-oss-20b.
 
 **Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
-(41 dev, 23 holdout). Scores above are on the dev split.
-**Final holdout score:** *TODO, scored once at the end.*
+(41 dev, 23 holdout). Scores above are on the dev split, except the holdout row.
+
+**Final holdout score** (scored once, on the deployed setup, after tuning stopped): **88% by
+hand**, 15 of the 17 answerable held-out questions (facts 7 of 7, tables 5 of 6, comparisons 3
+of 4), and all 6 unanswerable ones refused. False refusals 12%. Both wrong answers are refusals
+caused by ranking, the same failure as most of the dev set's: the evidence was among the top-50
+candidates but not in the 5 excerpts.
+
+That's higher than the dev set's 59%, so tuning on the dev questions didn't cost accuracy on
+questions it never saw. It doesn't mean the system is 88% accurate: with 17 questions the 95%
+interval is 66% to 97%, and the gap to dev could be chance (Fisher's exact test, p = 0.05).
+The held-out questions also suit retrieval better. Three of its table answers come from a
+sentence in Item 7 that gives the figure rounded ("Income tax expense was $11.1 billion"),
+while four of the seven dev table failures are balance-sheet rows with no such sentence. (The
+evidence lists only name the table figure, so Hit@5 counts those three as misses.) Across all
+49 answerable questions, dev and holdout together, it's 69%.
 
 What the metrics mean:
 - **Hit@k:** share of questions where a chunk containing the answer was retrieved.
@@ -173,18 +187,20 @@ comparison missing, though, it twice filled in a wrong figure instead. Details i
 
 ## Limitations
 
-- **It gets about 4 in 10 answerable questions wrong.** 59% by hand on the dev set: facts 9 of
-  9, tables 6 of 13, comparisons 4 of 10. 11 of the 13 failures are ranking: the evidence is
-  among the candidates but not in the 5 excerpts the model sees.
-- **It refuses too often.** With gpt-oss-20b, 12 of the 32 answerable dev questions (38%) get
-  "the excerpts don't say", each time because some of the evidence wasn't among its
-  excerpts. That's the safe failure, but still a failure.
+- **It gets about 3 in 10 answerable questions wrong.** 69% by hand across all 49 (59% on the
+  dev set, 88% on the holdout): facts 16 of 16, tables 11 of 19, comparisons 7 of 14. 13 of the
+  15 failures are ranking: the evidence is among the candidates but not in the 5 excerpts the
+  model sees.
+- **It refuses too often.** With gpt-oss-20b, 14 of the 49 answerable questions (29%; 38% on
+  dev, 12% on the holdout) get "the excerpts don't say", each time because some of the
+  evidence wasn't among its excerpts. That's the safe failure, but still a failure.
 - **The eval set is small and tuned on.** 64 questions (41 dev, 23 holdout), written and
   graded by one person. With 32 answerable dev questions, one question is 3 points, and the
   95% interval around 59% is about 42% to 74%. Every change was kept because it helped those
-  41 questions; the holdout, scored once at the end, shows how much of that carries over.
+  41 questions. The holdout, scored once at the end, came out higher (15 of 17), so there's no
+  sign the tuning overfit them, but 17 questions can only catch a large drop.
 - **The grades are one person's.** The accuracy quoted is by hand. The LLM judge is a check,
-  not the measure: of 107 hand-labelled answers it passes one wrong one and fails a few right
+  not the measure: of 122 hand-labelled answers it passes one wrong one and fails a few right
   ones.
 - **Narrow coverage.** Five companies, FY2024 and FY2025 10-Ks only: no quarterly reports,
   earnings calls or amendments. A new filing means `download`, `build-index` and a redeploy.
@@ -192,7 +208,7 @@ comparison missing, though, it twice filled in a wrong figure instead. Details i
   names and a few aliases, and only R&D, SG&A and PP&E are spelled out. Other abbreviations and
   paraphrases still miss.
 - **The model does the arithmetic.** Differences and percentages are worked out by the answer
-  model, not by code. No dev failure came from that, but nothing checks it.
+  model, not by code. No failure, dev or holdout, came from that, but nothing checks it.
 - **Each question stands alone.** There is no chat history, so follow-ups ("and in 2024?") need
   the full question.
 - **The public app is rate-limited and on free hosting.** 50 questions a day across all
