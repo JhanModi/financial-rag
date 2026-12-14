@@ -685,3 +685,31 @@ words, or change the decision and say why.
 - **Overall:** 34 of 49 answerable questions (69%), dev and holdout together. 13 of the 15
   failures are ranking, so ranking is still where the next gains are.
 - **Judge:** 15 new hand labels (122 in all).
+
+### Graph neighbors in the rerank pool, the GraphRAG Zero idea: not adopted (2026-12-14)
+- **Question:** Microsoft's GraphRAG Zero builds its graph from embedding similarity, with no
+  LLM calls at index time. 13 of the 15 wrong answers (dev and holdout) are ranking failures.
+  Would giving evidence a second way in, as the neighbor of a chunk the search found, fix some?
+- **Test:** retrieval alone, dev split, 32 answerable questions, no answer model (the holdout
+  is spent). Before reranking, add the neighbors of each of the 20 candidates, then rerank and
+  keep 5 as now (5 per company for comparisons), so the excerpts and tokens don't grow.
+
+  | Candidates reranked | Hit@5 | All evidence found | Evidence recall | Search p50 |
+  |---|---|---|---|---|
+  | 20 (current) | 59% | 16 of 32 | 56% | 1.3 s |
+  | 20 + the chunk before and after each, same filing and Item | 59% | 17 | 58% | 3.7 s |
+  | 20 + each one's 2 most similar chunks by embedding, same filing | 62% | 17 | 59% | 3.4 s |
+  | 50, no neighbors (control: just a bigger pool) | 66% | 18 | 61% | 3.6 s |
+
+- **Why it doesn't pay:** the graph does find new evidence. For msft-2025-table-02 (the
+  balance-sheet row whose chunk lost its title) and amzn-2024-table-01, the neighbors brought
+  in a chunk that neither top-50 list had. Both times the reranker then left it out of the top
+  5: an untitled table row doesn't look relevant to it. The same happens to evidence already
+  in the pool: of the 16 questions without all their evidence, 6 had all of it among the
+  candidates with neighbors added (7 with 50 candidates), but not in the top 5. The
+  bottleneck is the reranker's choice, not the pool.
+- **Decision:** keep the pipeline as it is. Neither graph variant beats a bigger pool, and all
+  three roughly triple the search time. No answer-model eval was run, since on retrieval alone
+  each graph variant gained at most one question.
+- **What it points to:** give each chunk its table or section title (in the text the reranker
+  reads), so a split table's later rows still say what they are.

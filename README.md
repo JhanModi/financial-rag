@@ -162,6 +162,17 @@ comparisons are where the remaining points are. Week 2 stops here, by plan: the 
 (a larger reranker over more candidates, query rewriting) cost latency, and shipping the app
 comes first.
 
+**Graph neighbors (tried after shipping, not adopted).** Microsoft's GraphRAG Zero links chunks
+into a graph from their embeddings, with no LLM calls at indexing. I tried the idea on
+retrieval alone (dev split, no answer model): before reranking, add the neighbors of each of the
+20 candidates, either the chunks just before and after it in the filing or its 2 most similar
+chunks by embedding. The neighbors did reach evidence no top-50 list had (msft-2025-table-02's
+untitled balance-sheet row), but the reranker then left it out of the top 5. Hit@5 stayed at
+59% with the adjacent chunks and rose to 62% with the similar ones; simply reranking 50
+candidates, with no graph, gave 66%. Search time roughly tripled either way (1.3 s to 3.4 to
+3.7 s). The bottleneck is the reranker's choice of 5, not the candidate pool, so the pipeline
+stays as it is.
+
 ## Failure analysis
 
 Wrong answers out of 32 answerable dev questions, each tagged by the first pipeline stage that
