@@ -317,6 +317,7 @@ src/filings_rag/
   evaluation/        dataset, metrics, quote checker, answer judge, runner, report
   cli.py             the filings-rag command
   limits.py          rate limits for the web app
+  ui.py, ui.css      the web app's page sections and look; answers rendered with escaping
 streamlit_app.py     the web app
 data/eval/           your eval set (format in data/eval/README.md)
 results/             experiments.csv plus one JSON file per run
