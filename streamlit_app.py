@@ -30,8 +30,9 @@ def use_secrets() -> None:
 
 use_secrets()
 
-from filings_rag.config import get_settings  # noqa: E402  (after the secrets are in place)
-from filings_rag.generation import source_label  # noqa: E402
+from filings_rag import ui  # noqa: E402  (after the secrets are in place)
+from filings_rag.config import Settings, get_settings  # noqa: E402
+from filings_rag.generation import COMPANIES, source_label  # noqa: E402
 from filings_rag.limits import RateLimiter  # noqa: E402
 from filings_rag.llm import LLMError  # noqa: E402
 from filings_rag.pipeline import PipelineResult, RagPipeline  # noqa: E402
@@ -61,81 +62,87 @@ def load_limiter() -> RateLimiter:
     return RateLimiter(settings.app_questions_per_day, settings.app_questions_per_visitor_hour)
 
 
-def show(result: PipelineResult) -> None:
+def show(question: str, result: PipelineResult, passages: int, model: str) -> None:
     answer = result.answer
-    if answer.refused:
-        st.info(answer.text)
-    else:
-        st.markdown(answer.text)
-
     cited = set(answer.cited_chunk_ids)
-    if cited:
-        st.markdown("**Sources**")
-        for n, retrieved in enumerate(result.retrieved, start=1):
-            if retrieved.chunk.id in cited:
-                st.markdown(f"[{n}] {source_label(retrieved.chunk)}")
-
-    with st.expander(f"All {len(result.retrieved)} excerpts the model was given"):
-        for n, retrieved in enumerate(result.retrieved, start=1):
-            mark = " (cited)" if retrieved.chunk.id in cited else ""
-            st.markdown(f"**[{n}] {source_label(retrieved.chunk)}**{mark}")
-            st.text(retrieved.chunk.text)
-
-    st.caption(
-        f"Search {result.retrieval_ms / 1000:.1f} s, answer {result.generation_ms / 1000:.1f} s"
-        f" | {answer.input_tokens:,} tokens in, {answer.output_tokens:,} out"
+    excerpts = [
+        ui.Excerpt(n, source_label(r.chunk), r.chunk.text, r.chunk.id in cited)
+        for n, r in enumerate(result.retrieved, start=1)
+    ]
+    st.html(
+        ui.result_html(
+            question,
+            answer.text,
+            answer.refused,
+            excerpts,
+            passages=passages,
+            model=model,
+            retrieval_s=result.retrieval_ms / 1000,
+            generation_s=result.generation_ms / 1000,
+            tokens_in=answer.input_tokens,
+            tokens_out=answer.output_tokens,
+            dropped=len(answer.dropped_citations),
+        )
     )
+
+
+def ask(question: str, settings: Settings, limiter: RateLimiter) -> None:
+    """Answer one question inside the console, or say why not."""
+    refusal = limiter.acquire(st.session_state.visitor)
+    if refusal:
+        st.html(ui.notice_html(refusal))
+        return
+    pipeline, lock = load_pipeline()
+    with st.spinner("Searching the filings and writing the answer..."), lock:
+        try:
+            result = pipeline.run(question)
+        except LLMError as exc:
+            st.html(ui.notice_html(f"The answer model failed: {exc}", "error"))
+            return
+        except Exception:
+            log.exception("question failed")
+            st.html(ui.notice_html("Something went wrong. Please try again later.", "error"))
+            return
+    passages = len(pipeline.retriever.chunks) or ui.PASSAGES
+    show(question, result, passages, settings.llm_model)
 
 
 def main() -> None:
-    st.set_page_config(page_title="10-K Q&A", page_icon=":page_facing_up:")
-    settings = get_settings()
-    st.title("Ask the 10-Ks")
-    st.write(
-        "Answers come only from the FY2024 and FY2025 annual reports (10-K filings) of Apple, "
-        "Microsoft, NVIDIA, Amazon and Alphabet. Each fact cites the excerpt it came from, and "
-        "when the excerpts don't hold the answer, the app says so instead of guessing."
+    st.set_page_config(
+        page_title="Filings RAG: ask the 10-Ks", page_icon=":page_facing_up:", layout="wide"
     )
-
+    settings = get_settings()
+    limiter = load_limiter()
     if "visitor" not in st.session_state:
         st.session_state.visitor = uuid.uuid4().hex
-    example = st.pills("Examples", EXAMPLES, label_visibility="collapsed")
 
-    with st.form("ask"):
-        question = st.text_area(
-            "Question",
-            value=example or "",
-            max_chars=settings.app_max_question_chars,
-            placeholder="e.g. What were Alphabet's capital expenditures in 2024?",
-        )
-        asked = st.form_submit_button("Ask", type="primary")
-
-    limiter = load_limiter()
-    if asked and question.strip():
-        refusal = limiter.acquire(st.session_state.visitor)
-        if refusal:
-            st.warning(refusal)
+    st.html(ui.css())
+    st.html(ui.top())
+    with st.container(key="console"):
+        st.html(ui.console_head(settings.llm_model))
+        example = st.pills("Examples", EXAMPLES, label_visibility="collapsed")
+        with st.form("ask", border=False):
+            question = st.text_area(
+                "Question",
+                value=example or "",
+                max_chars=settings.app_max_question_chars,
+                placeholder="e.g. What were Alphabet's capital expenditures in 2024?",
+                label_visibility="collapsed",
+            )
+            asked = st.form_submit_button("Ask", type="primary")
+        if asked and question.strip():
+            ask(question.strip(), settings, limiter)
         else:
-            pipeline, lock = load_pipeline()
-            with st.spinner("Searching the filings and writing the answer..."), lock:
-                try:
-                    result = pipeline.run(question.strip())
-                except LLMError as exc:
-                    st.error(f"The answer model failed: {exc}")
-                    result = None
-                except Exception:
-                    log.exception("question failed")
-                    st.error("Something went wrong answering that. Please try again later.")
-                    result = None
-            if result:
-                show(result)
+            st.html(ui.idle_html())
+        per_day = settings.app_questions_per_day
+        st.html(ui.console_foot(limiter.left_today(), per_day))
 
-    st.divider()
-    st.caption(
-        f"Answer model: `{settings.llm_model}`. Search: dense and keyword (BM25), fused, then "
-        f"reranked. Answers can be wrong; check the cited excerpts. {limiter.left_today()} of "
-        f"{settings.app_questions_per_day} questions left today, across all visitors."
-    )
+    companies = {t: COMPANIES.get(t, t) for t in settings.tickers}
+    st.html(ui.coverage(companies, list(settings.years)))
+    st.html(ui.evidence())
+    st.html(ui.results(per_day))
+    st.html(ui.how())
+    st.html(ui.closing(settings.llm_model, limiter.left_today(), per_day))
 
 
 main()

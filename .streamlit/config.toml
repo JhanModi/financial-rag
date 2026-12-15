@@ -5,3 +5,11 @@ gatherUsageStats = false
 [server]
 # Uploads aren't used; questions are short text.
 maxUploadSize = 1
+
+[theme]
+# Matches src/filings_rag/ui.css, which styles the rest.
+base = "light"
+primaryColor = "#047857"
+backgroundColor = "#f8fafc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0f172a"
