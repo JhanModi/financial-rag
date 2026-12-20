@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from filings_rag.config import Settings, get_settings
 from filings_rag.generation import Generator
@@ -18,6 +18,10 @@ class PipelineResult:
     answer: Answer
     retrieval_ms: float
     generation_ms: float
+    # Which source answered (agent.py): "rag" when there's no router, else "financial_data",
+    # "filing_text", or "fallback" (financial_data found nothing, so RAG answered).
+    route: str = "rag"
+    steps: list[dict] = field(default_factory=list)  # the agent's tool calls and results
 
     @property
     def total_ms(self) -> float:

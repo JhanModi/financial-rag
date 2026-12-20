@@ -49,6 +49,8 @@ class Answer:
     input_tokens: int = 0
     output_tokens: int = 0
     dropped_citations: list[int] = field(default_factory=list)  # cited excerpts that don't exist
+    # Agent answers from the facts: figures in the text that no query returned (agent.py)
+    unchecked_figures: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

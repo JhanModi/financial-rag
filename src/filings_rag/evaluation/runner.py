@@ -38,7 +38,7 @@ CSV_FIELDS = [
 def run_eval(
     settings: Settings, name: str, notes: str = "", split: str = "dev", limit: int | None = None
 ) -> dict:
-    from filings_rag.pipeline import RagPipeline  # imported here so the metrics load without it
+    from filings_rag.agent import load_answerer  # imported here so the metrics load without it
 
     if not settings.eval_path.exists():
         raise SystemExit(f"No eval file at {settings.eval_path}.")
@@ -52,7 +52,7 @@ def run_eval(
     if split != "dev":
         print("Score the holdout once, at the end. Tuning against it makes the number meaningless.")
 
-    pipeline = RagPipeline(settings)
+    pipeline = load_answerer(settings)
     rows = []
     for i, question in enumerate(questions, start=1):
         row = evaluate_one(pipeline, question)
@@ -97,16 +97,18 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
 
     chunks = [retrieved.chunk for retrieved in result.retrieved]
     answer = result.answer
-    if question.answerable:
+    route = getattr(result, "route", "rag")
+    if question.answerable and route != "financial_data":
         rank = first_relevant_rank(chunks, question.evidence)
         recall = evidence_recall(chunks, question.evidence)
-        correct = None  # until grade_rows()
-    else:
+    else:  # unanswerable, or answered from the XBRL facts with no excerpts to score
         rank = recall = None
-        correct = answer.refused  # for unanswerable questions, refusing is the right answer
+    # For unanswerable questions, refusing is the right answer. grade_rows() grades the rest.
+    correct = None if question.answerable else answer.refused
     return {
         **row,
         "error": None,
+        "route": route,
         "answer": answer.text,
         "refused": answer.refused,
         "correct": correct,
@@ -120,6 +122,8 @@ def evaluate_one(pipeline, question: EvalQuestion) -> dict:
         "retrieval_ms": round(result.retrieval_ms, 1),  # search alone, without the model call
         "input_tokens": answer.input_tokens,
         "output_tokens": answer.output_tokens,
+        "unchecked_figures": answer.unchecked_figures,
+        "steps": getattr(result, "steps", []),  # the agent's tool calls, with their results
         "failure_type": None,  # fill in by hand for wrong answers: one of FAILURE_TYPES
     }
 
@@ -172,6 +176,35 @@ def grade_run(settings: Settings, run_path: Path) -> dict:
     return record["summary"]
 
 
+def rerun_errors(settings: Settings, run_path: Path) -> dict:
+    """Run an earlier run's failed questions again (after a rate limit, say), then regrade.
+
+    Only rows with an error run again, so a free plan's daily limit can spread one run over
+    two days. The settings must match the run's, or its rows wouldn't be comparable.
+    """
+    from filings_rag.agent import load_answerer
+
+    record = json.loads(run_path.read_text(encoding="utf-8"))
+    # Through JSON, as the run file stored it (tuples come back as lists).
+    if record["config"] != json.loads(json.dumps(settings.snapshot())):
+        raise SystemExit(
+            "These settings differ from the run's. Use the same ones (and --agent if it had it)."
+        )
+    failed = [i for i, row in enumerate(record["rows"]) if row.get("error")]
+    if not failed:
+        print("No failed questions in this run.")
+        return record["summary"]
+    questions = {q.id: q for q in load_questions(settings.eval_path)}
+    pipeline = load_answerer(settings)
+    for n, i in enumerate(failed, start=1):
+        row = evaluate_one(pipeline, questions[record["rows"][i]["id"]])
+        record["rows"][i] = row
+        print(f"[{n}/{len(failed)}] {_row_status(row)}  {row['id']}")
+    # Saved before grading, so a judge failure doesn't lose the new answers.
+    run_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    return grade_run(settings, run_path)
+
+
 def summarize_by_type(rows: list[dict], k: int) -> dict:
     return {t: summarize([r for r in rows if r["type"] == t], k)
             for t in sorted({r["type"] for r in rows})}  # fmt: skip
@@ -181,7 +214,9 @@ def summarize(rows: list[dict], k: int) -> dict:
     done = [r for r in rows if r.get("error") is None]
     answerable = [r for r in done if r["type"] != "unanswerable"]
     unanswerable = [r for r in done if r["type"] == "unanswerable"]
-    ranks = [r["first_relevant_rank"] for r in answerable]
+    # Retrieval is scored on the questions retrieval answered, not those answered from facts.
+    searched = [r for r in answerable if r.get("route") != "financial_data"]
+    ranks = [r["first_relevant_rank"] for r in searched]
     graded = [r["correct"] for r in answerable if r["correct"] is not None]
     hand = [r["hand_correct"] for r in answerable if r.get("hand_correct") is not None]
     latencies = [r["latency_ms"] for r in done]
@@ -190,7 +225,7 @@ def summarize(rows: list[dict], k: int) -> dict:
         "errors": len(rows) - len(done),
         "hit_at_k": hit_rate(ranks, k),
         "mrr": mrr(ranks),
-        "evidence_recall": mean([r["evidence_recall"] for r in answerable]),
+        "evidence_recall": mean([r["evidence_recall"] for r in searched]),
         "answer_accuracy": mean(graded),
         "graded": len(graded),
         "hand_accuracy": mean(hand),
@@ -253,15 +288,16 @@ def append_experiment(
 
 
 def update_experiment(csv_path: Path, record: dict) -> None:
-    """Replace the accuracy columns of a run's row in experiments.csv after regrading it."""
+    """Replace a run's summary columns in experiments.csv after regrading or rerunning it."""
     with csv_path.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     run = (record["timestamp"], record["run"])
     matches = [r for r in rows if (r["timestamp"], r["run"]) == run]
     if len(matches) != 1:
         raise SystemExit(f"Expected 1 row for {record['run']} in {csv_path}, found {len(matches)}.")
-    for column in ("answer_accuracy", "graded", "hand_accuracy", "hand_graded"):
-        matches[0][column] = _cell(record["summary"][column])
+    for column in CSV_FIELDS:
+        if column in record["summary"]:
+            matches[0][column] = _cell(record["summary"][column])
     with csv_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         writer.writeheader()
@@ -291,12 +327,15 @@ def _cell(value) -> str | int | float:
 
 def _row_status(row: dict) -> str:
     if row["error"]:
-        return "ERROR"
+        return f"ERROR {row['error'][:80]}"
+    route = "" if row.get("route", "rag") == "rag" else f"[{row['route']}] "
     if row["type"] == "unanswerable":
-        return "refused" if row["refused"] else "ANSWERED (should refuse)"
+        return route + ("refused" if row["refused"] else "ANSWERED (should refuse)")
+    if row.get("route") == "financial_data":
+        return route + ("refused" if row["refused"] else "answered")
     rank = row["first_relevant_rank"]
     status = f"evidence at rank {rank}" if rank else "evidence MISSING"
-    return f"{status}, refused" if row["refused"] else f"{status}, answered"
+    return route + (f"{status}, refused" if row["refused"] else f"{status}, answered")
 
 
 def _print_summary(summary: dict, by_type: dict, run_path: Path) -> None:

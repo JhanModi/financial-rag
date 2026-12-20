@@ -20,12 +20,18 @@ take a minute to wake up, and it answers 50 questions a day across all visitors)
 | groq-gpt-oss-20b | spell-out, answers from gpt-oss-20b on Groq's free plan (the deployed app) | 59% | 0.46 | 56% | 53% | 100% | 38% | 2 to 3 s* |
 | groq-gpt-oss-120b | spell-out, answers from gpt-oss-120b on Groq's free plan | 59% | 0.46 | 56% | 53% | 100% | 28% | 2 to 3 s* |
 | **holdout** | the deployed setup (groq-gpt-oss-20b), scored once on the 23 held-out questions | 71% | 0.51 | 71% | 59% | 100% | 12% | 2 to 3 s* |
+| agent-qwen | tool-using agent: SQL over the filings' XBRL figures for numbers, spell-out RAG for text; qwen3.5:4b | † | † | † | 81% | 89% | 0% | 6.1 s |
+| **agent-groq-gpt-oss-20b** | the same agent with gpt-oss-20b on Groq | † | † | † | 100% | 100% | 0% | 20 s* |
+| **holdout-agent** | the agent (agent-groq-gpt-oss-20b), scored once on the 23 held-out questions | † | † | † | 82% | 83% | 6% | 19 s* |
 
 \* Back to back, the eval hits Groq's free limit of 8,000 tokens a minute, so its own p50 is 17
 s (19 s on the holdout), mostly waiting. Questions spaced 20 seconds apart took 1.7 to 3.3 s, most of it the search.
 
+† Retrieval is scored only on the questions the agent sent to the text search (mostly fact
+questions), so those numbers aren't comparable with the rows above.
+
 Accuracy is graded by the answer judge (qwen3:8b, local), and every answer is also graded by
-hand (`hand_correct` in each run file). Of the 122 hand-labelled answers, the judge passes one
+hand (`hand_correct` in each run file). Of the 184 hand-labelled answers, the judge passes one
 wrong one (a figure with no units, "$252,665", for $252,665 million) and fails a few right
 ones that recur: one for extra (true) detail, one for giving a change as "142%" instead of in
 dollars, one for "$4,400 million" where the filing says "$4.4 billion", and on the holdout,
@@ -46,6 +52,46 @@ The two hosted models answer on the same retrieval as spell-out. gpt-oss-20b get
 same 13 questions wrong as qwen3.5:4b, and all 13 are retrieval failures (below), so a bigger
 answer model can't fix them. It refuses more (38% false refusals against 25%) but states a wrong
 figure once, against three times for qwen3.5:4b. gpt-oss-120b adds one wrong answer (missing units). The app uses gpt-oss-20b.
+
+### Tool-using agent: numbers from SQL, text from RAG
+
+Tables and comparisons were the weak spots, and the answer model did the arithmetic with
+nothing checking it. The agent (`--agent`) routes each question with its first tool call:
+numeric and comparison questions go to SQL over the figures tagged in the filings' inline
+XBRL (12,128 facts, segments included), with the arithmetic done in the query; narrative
+questions go to the RAG pipeline above, unchanged. Every figure in a SQL-based answer must
+appear in a query result, or the answer is sent back once with "compute it in SQL".
+
+| Dev, by hand | RAG, qwen3.5:4b | **Agent, qwen3.5:4b** | RAG, gpt-oss-20b | **Agent, gpt-oss-20b** |
+|---|---|---|---|---|
+| All 32 answerable | 59% | **88%** | 59% | **100%** |
+| Table (13) | 46% | **92%** | 46% | **100%** |
+| Comparison (10) | 40% | **80%** | 40% | **100%** |
+| Fact (9) | 100% | 89% | 100% | 100% |
+| Correct refusals (9) | 89% | 89% | 100% | 100% |
+| False refusals | 25% | 0% | 38% | 0% |
+
+- **Routing:** both models sent all 23 table and comparison questions to SQL. Of the 9 facts,
+  8 went to the text search; one ("which two segments make up Google?") went to SQL, which
+  gpt-oss-20b answered right and qwen3.5:4b wrong.
+- **The figure check** sent back 8 answers (3 from qwen3.5:4b, 5 from gpt-oss-20b) with a
+  difference worked out in the model's head. One was wrong: qwen3.5:4b's $2,078 million for
+  Apple minus Microsoft R&D, which became $2,062 million once computed in SQL.
+- **qwen3.5:4b's 4 misses** are all reading errors on correct data: a query without the ticker
+  column, so it swapped the two companies' R&D; the FY2022 row read as FY2024; `ORDER BY
+  fiscal_year DESC LIMIT 1`, which answered 2025 for a 2024 question; and a third
+  "segment" (All Other) in the Google question.
+- **Cost:** about 2.4 model calls a question instead of 1, and 1.5 times the input tokens
+  (3,830 against 2,495 on average with gpt-oss-20b). The dev run took about 99 of Groq's 100
+  free requests a day.
+- **How far to trust 32 of 32:** the 95% interval is 89% to 100%. The dev set was used while
+  building the agent: I checked that the facts database holds its 20 table and comparison
+  figures, and tried three of its questions while fixing the prompt. On the holdout, scored
+  once, it got 15 of 17 by hand (88%), the same as RAG's 15 of 17: tables 6 of 6 (RAG 5),
+  comparisons 3 of 4 (3), facts 6 of 7 (7), and 5 of 6 refusals (6). It missed the
+  Activision price ($3,600 million of assumed debt instead of $75.4 billion) and the R&D
+  headcount (sent to text search, which refused), and gave NVIDIA's $1,007 million of
+  acquisitions as the price of AMD instead of refusing. The web app still runs the RAG pipeline.
 
 **Eval set:** 64 questions (16 fact / 19 table / 14 comparison / 15 unanswerable), 30% held out
 (41 dev, 23 holdout). Scores above are on the dev split, except the holdout row.
@@ -114,6 +160,12 @@ question -> spell out R&D, SG&A, PP&E
          -> companies named? -> per company (or once): dense top 50 + BM25 top 50
          -> fuse (RRF) -> rerank top 20 (cross-encoder) -> top 5 (5 per company if two)
          -> numbered excerpts -> LLM -> answer + [n] citations, or refusal
+
+With --agent (tool calling):
+EDGAR HTML -> inline XBRL facts -> SQLite view `financials` (ticker, fiscal_year, segment, ...)
+question -> LLM picks a tool: find_metrics / run_sql (read-only) -> answer, figures checked
+                              search_filings -> the RAG pipeline above
+         (a refusal or a loop over 6 turns from the SQL side falls back to RAG)
 ```
 
 ## What I tried
@@ -211,15 +263,24 @@ comparison missing, though, it twice filled in a wrong figure instead. Details i
   41 questions. The holdout, scored once at the end, came out higher (15 of 17), so there's no
   sign the tuning overfit them, but 17 questions can only catch a large drop.
 - **The grades are one person's.** The accuracy quoted is by hand. The LLM judge is a check,
-  not the measure: of 122 hand-labelled answers it passes one wrong one and fails a few right
+  not the measure: of 184 hand-labelled answers it passes one wrong one and fails a few right
   ones.
 - **Narrow coverage.** Five companies, FY2024 and FY2025 10-Ks only: no quarterly reports,
   earnings calls or amendments. A new filing means `download`, `build-index` and a redeploy.
 - **Some fixes are hand-written lists.** Splitting comparisons only knows the five companies'
   names and a few aliases, and only R&D, SG&A and PP&E are spelled out. Other abbreviations and
   paraphrases still miss.
-- **The model does the arithmetic.** Differences and percentages are worked out by the answer
-  model, not by code. No failure, dev or holdout, came from that, but nothing checks it.
+- **In the web app, the model does the arithmetic.** The deployed pipeline is still RAG only, so
+  differences are worked out by the answer model with nothing checking them. The agent does
+  them in SQL and rejects figures that aren't in a query result, but that checks where a
+  figure came from, not that the query was right: qwen3.5:4b swapped two companies' figures
+  from a correct query.
+- **The agent's numbers are only as good as the XBRL tags.** Figures come from the filings'
+  own tags, mapped to fiscal years by period end; a metric a company doesn't tag (or tags
+  under an unexpected concept) is only in the text. Its 100% is on the dev set it was built
+  against; on the holdout it got 15 of 17 (88%), and two of its three misses were a real tag
+  read as the wrong thing (assumed debt as an acquisition price, total acquisitions as the
+  price of AMD).
 - **Each question stands alone.** There is no chat history, so follow-ups ("and in 2024?") need
   the full question.
 - **The public app is rate-limited and on free hosting.** 50 questions a day across all
@@ -252,14 +313,17 @@ in `.env`, then run `ant auth login` (or set `ANTHROPIC_API_KEY` in `.env`).
 ```powershell
 uv run filings-rag download       # 10-Ks for AAPL, MSFT, NVDA, AMZN, GOOGL, FY2024-2025
 uv run filings-rag build-index    # parse, chunk, embed, store
+uv run filings-rag build-facts    # the filings' XBRL figures into SQLite, for the agent
 uv run filings-rag search "What was Microsoft's total revenue in fiscal 2025?"  # retrieval only
 uv run filings-rag ask "What were NVIDIA's main risk factors in fiscal 2025?"
+uv run filings-rag ask --agent "Did Apple or Microsoft spend more on R&D in FY2025?"  # SQL or RAG
 uv run filings-rag find "31,370" --ticker AAPL   # exact quotes for the eval set
 uv run filings-rag check-eval    # check every eval quote against the filings
 uv run filings-rag check-judge   # how often the answer judge agrees with hand grades
 uv run filings-rag eval --name baseline --notes "basic parser, fixed 1500-char chunks, dense only"
 uv run filings-rag report         # markdown table of every eval run
 uv run filings-rag grade results/runs/<run>.json   # regrade an earlier run with the judge
+uv run filings-rag rerun-errors results/runs/<run>.json   # retry a run's failed questions
 uv run pytest
 ```
 
@@ -311,9 +375,13 @@ src/filings_rag/
                      then cross-encoder reranking, set by `reranker`
   bm25.py            keyword search: tokenizer and Okapi BM25 inverted index, plain Python
   generation.py      prompt with numbered excerpts, cited answer or refusal
-  llm.py             one structured call to Ollama (local, free), an OpenAI-compatible API
-                     (Groq's free plan, for the deployed app) or Claude (paid API)
+  llm.py             one structured call (or a tool-calling turn) to Ollama (local, free), an
+                     OpenAI-compatible API (Groq's free plan, for the deployed app) or Claude
   pipeline.py        retrieve, then generate
+  xbrl.py            the filings' inline XBRL figures (with segments) into SQLite, by fiscal year
+  facts.py           read-only SQL over those figures (guarded), and a search for metric names
+  agent.py           tool-calling agent: SQL over the figures for numbers, the RAG pipeline for
+                     text, and a check that every figure in an answer came from a query
   evaluation/        dataset, metrics, quote checker, answer judge, runner, report
   cli.py             the filings-rag command
   limits.py          rate limits for the web app

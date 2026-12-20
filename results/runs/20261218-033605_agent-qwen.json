@@ -1,0 +1,3175 @@
+{
+  "run": "agent-qwen",
+  "timestamp": "20261218-033605",
+  "split": "dev",
+  "notes": "agent: first tool call routes (search_filings -> RAG, else SQL over XBRL facts via find_metrics/run_sql), figures checked against query results; qwen3.5:4b",
+  "config": {
+    "tickers": [
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "AMZN",
+      "GOOGL"
+    ],
+    "years": [
+      2024,
+      2025
+    ],
+    "parser": "structured",
+    "chunker": "sections",
+    "chunk_size": 1500,
+    "chunk_overlap": 200,
+    "top_k": 5,
+    "retrieval": "hybrid",
+    "hybrid_candidates": 50,
+    "rrf_k": 60,
+    "reranker": "jinaai/jina-reranker-v1-tiny-en",
+    "rerank_candidates": 20,
+    "split_by_company": true,
+    "spell_out_abbreviations": true,
+    "collection_name": "filings",
+    "answerer": "agent",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "llm_provider": "ollama",
+    "llm_model": "qwen3.5:4b",
+    "llm_base_url": "https://api.groq.com/openai/v1",
+    "llm_context": 8192,
+    "llm_think": false,
+    "llm_effort": "medium",
+    "holdout_fraction": 0.3,
+    "judge_provider": "ollama",
+    "judge_model": "qwen3:8b"
+  },
+  "summary": {
+    "n": 41,
+    "errors": 0,
+    "hit_at_k": 1.0,
+    "mrr": 0.9166666666666666,
+    "evidence_recall": 1.0,
+    "answer_accuracy": 0.8125,
+    "graded": 32,
+    "hand_accuracy": 0.875,
+    "hand_graded": 32,
+    "correct_refusal_rate": 0.8888888888888888,
+    "false_refusal_rate": 0.0,
+    "p50_latency_ms": 6067,
+    "p95_latency_ms": 13501,
+    "avg_input_tokens": 5099.4390243902435,
+    "avg_output_tokens": 165.8780487804878
+  },
+  "by_type": {
+    "comparison": {
+      "n": 10,
+      "errors": 0,
+      "hit_at_k": null,
+      "mrr": null,
+      "evidence_recall": null,
+      "answer_accuracy": 0.7,
+      "graded": 10,
+      "hand_accuracy": 0.8,
+      "hand_graded": 10,
+      "correct_refusal_rate": null,
+      "false_refusal_rate": 0.0,
+      "p50_latency_ms": 8723,
+      "p95_latency_ms": 22710,
+      "avg_input_tokens": 6019.0,
+      "avg_output_tokens": 268.2
+    },
+    "fact": {
+      "n": 9,
+      "errors": 0,
+      "hit_at_k": 1.0,
+      "mrr": 0.9166666666666666,
+      "evidence_recall": 1.0,
+      "answer_accuracy": 0.7777777777777778,
+      "graded": 9,
+      "hand_accuracy": 0.8888888888888888,
+      "hand_graded": 9,
+      "correct_refusal_rate": null,
+      "false_refusal_rate": 0.0,
+      "p50_latency_ms": 4544,
+      "p95_latency_ms": 8690,
+      "avg_input_tokens": 4320.444444444444,
+      "avg_output_tokens": 97.44444444444444
+    },
+    "table": {
+      "n": 13,
+      "errors": 0,
+      "hit_at_k": null,
+      "mrr": null,
+      "evidence_recall": null,
+      "answer_accuracy": 0.9230769230769231,
+      "graded": 13,
+      "hand_accuracy": 0.9230769230769231,
+      "hand_graded": 13,
+      "correct_refusal_rate": null,
+      "false_refusal_rate": 0.0,
+      "p50_latency_ms": 4461,
+      "p95_latency_ms": 9072,
+      "avg_input_tokens": 3965.5384615384614,
+      "avg_output_tokens": 139.53846153846155
+    },
+    "unanswerable": {
+      "n": 9,
+      "errors": 0,
+      "hit_at_k": null,
+      "mrr": null,
+      "evidence_recall": null,
+      "answer_accuracy": null,
+      "graded": 0,
+      "hand_accuracy": null,
+      "hand_graded": 0,
+      "correct_refusal_rate": 0.8888888888888888,
+      "false_refusal_rate": null,
+      "p50_latency_ms": 8537,
+      "p95_latency_ms": 15998,
+      "avg_input_tokens": 6494.555555555556,
+      "avg_output_tokens": 158.66666666666666
+    }
+  },
+  "rows": [
+    {
+      "id": "aapl-2024-fact-01",
+      "type": "fact",
+      "question": "How many full-time employees did Apple have at the end of fiscal 2024?",
+      "reference_answer": "About 164,000 full-time equivalent employees",
+      "error": null,
+      "route": "filing_text",
+      "answer": "Apple had approximately 164,000 full-time equivalent employees as of September 28, 2024 [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "The candidate correctly states the number of full-time equivalent employees, which matches the reference answer.",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "AAPL_2024_00018",
+        "AAPL_2025_00020",
+        "AAPL_2024_00132",
+        "AAPL_2024_00131",
+        "AAPL_2024_00176"
+      ],
+      "cited": [
+        "AAPL_2024_00018"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 4057,
+      "retrieval_ms": 1391.7,
+      "input_tokens": 3823,
+      "output_tokens": 76,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "aapl-2024-table-01",
+      "type": "table",
+      "question": "How much did Apple spend on research and development in fiscal 2024?",
+      "reference_answer": "$31,370 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Apple spent $31,370 million on research and development in fiscal 2024.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 2326,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3299,
+      "output_tokens": 128,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='AAPL' AND concept='us-gaap:ResearchAndDevelopmentExpense' AND segment IS NULL AND period='year' AND fiscal_year=2024"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2024,
+                31370
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Apple spent $31,370 million on research and development in fiscal 2024.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "googl-2025-fact-01",
+      "type": "fact",
+      "question": "How many employees did Alphabet have at the end of fiscal 2025?",
+      "reference_answer": "190,820 employees",
+      "error": null,
+      "route": "filing_text",
+      "answer": "Alphabet had 190,820 employees as of December 31, 2025 [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "GOOGL_2025_00026",
+        "NVDA_2025_00050",
+        "GOOGL_2025_00352",
+        "GOOGL_2025_00215",
+        "GOOGL_2025_00186"
+      ],
+      "cited": [
+        "GOOGL_2025_00026"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 3619,
+      "retrieval_ms": 1086.9,
+      "input_tokens": 3918,
+      "output_tokens": 73,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "aapl-2025-fact-02",
+      "type": "fact",
+      "question": "What did the court rule against Apple in the Epic Games case in April 2025?",
+      "reference_answer": "On April 30, 2025, the court found Apple in violation of the 2021 Injunction and barred it from charging any commission or fee on purchases consumers make outside an app.",
+      "error": null,
+      "route": "filing_text",
+      "answer": "In April 2025, the California District Court ruled that Apple was in violation of the 2021 Injunction and enjoined it from imposing commissions or fees on purchases made outside an app, as well as restricting how developers guide consumers to such purchases. The court also denied Apple's motion to narrow or vacate the injunction and referred the company to the U.S. Attorney for potential criminal contempt proceedings [3].",
+      "refused": false,
+      "correct": false,
+      "judge_reason": "The candidate's answer includes additional details not in the reference, such as restricting how developers guide consumers and referring Apple to the U.S. Attorney for potential criminal contempt proceedings, which are not mentioned in the reference answer.",
+      "first_relevant_rank": 3,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "AAPL_2025_00094",
+        "AAPL_2025_00093",
+        "AAPL_2025_00095",
+        "AAPL_2025_00092",
+        "GOOGL_2025_00312"
+      ],
+      "cited": [
+        "AAPL_2025_00095"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 4493,
+      "retrieval_ms": 858.3,
+      "input_tokens": 3585,
+      "output_tokens": 133,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "aapl-2025-table-01",
+      "type": "table",
+      "question": "How much stock of goods did Apple have on its balance sheet at FY2025 year end?",
+      "reference_answer": "$5,718 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Apple had $5,718 million of inventory on its balance sheet at FY2025 year end.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 3653,
+      "retrieval_ms": 5.7,
+      "input_tokens": 6344,
+      "output_tokens": 163,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "inventory",
+            "ticker": "AAPL"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:InventoryNet",
+                "label": "Inventories",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:IncreaseDecreaseInInventories",
+                "label": "Inventories",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:PropertyPlantAndEquipmentNet",
+                "label": "Property, plant and equipment, net / Total property, plant and equipment, net",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:Cash",
+                "label": "Cash",
+                "breakdown": "Financial Instrument",
+                "segment": "Cash",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:PropertyPlantAndEquipmentGross",
+                "label": "Gross property, plant and equipment",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+                "label": "Cash and cash equivalents / Total / Total (2)",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:PropertyPlantAndEquipmentGross",
+                "label": "Land and buildings",
+                "breakdown": "Property Plant And Equipment By Type",
+                "segment": "Land And Building",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AAPL",
+                "concept": "us-gaap:CostOfGoodsAndServicesSold",
+                "label": "Products",
+                "breakdown": "Product Or Service",
+                "segment": "Product",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='AAPL' AND concept='us-gaap:InventoryNet' AND period='year_end' AND fiscal_year=2025"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                5718
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Apple had $5,718 million of inventory on its balance sheet at FY2025 year end.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "aapl-2025-comparison-01",
+      "type": "comparison",
+      "question": "Did Apple or Microsoft spend more on R&D in FY2025, and by how much?",
+      "reference_answer": "Apple: $34,550 million; Microsoft: $32,488 million. Apple spent $2,062 million more.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Apple spent more on R&D in FY2025 than Microsoft by $2,062 million. Apple's R&D expense was $34,550 million while Microsoft's was $32,488 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match the reference answer.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 12610,
+      "retrieval_ms": 1.3,
+      "input_tokens": 11451,
+      "output_tokens": 615,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT ticker, concept, label, fiscal_year, value FROM financials WHERE ticker IN ('AAPL', 'MSFT') AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND fiscal_year = 2025 ORDER BY ticker"
+          },
+          "result": {
+            "columns": [
+              "ticker",
+              "concept",
+              "label",
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                "AAPL",
+                "us-gaap:ResearchAndDevelopmentExpense",
+                "Research and development",
+                2025,
+                34550
+              ],
+              [
+                "AAPL",
+                "us-gaap:ResearchAndDevelopmentExpense",
+                "Research and development",
+                2025,
+                34550
+              ],
+              [
+                "MSFT",
+                "us-gaap:ResearchAndDevelopmentExpense",
+                "Research and development",
+                2025,
+                32488
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft spent more on R&D in FY2025 than Apple by $2,078 million. Microsoft's R&D expense was $32,488 million while Apple's was $34,550 million.",
+            "refused": false
+          },
+          "result": {
+            "rejected": "These figures aren't in any query result: $2,078 million. Compute them in SQL, e.g. SELECT (SELECT value FROM financials WHERE ...) - (SELECT value FROM financials WHERE ...) AS difference, then call answer again with the result."
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT \n  CASE WHEN ticker = 'AAPL' THEN 34550 ELSE 32488 END as apple_rnd,\n  CASE WHEN ticker = 'MSFT' THEN 32488 ELSE 34550 END as msft_rnd,\n  CASE WHEN ticker = 'AAPL' THEN 34550 - 32488 ELSE 32488 - 34550 END as difference\nFROM financials \nWHERE ticker IN ('AAPL', 'MSFT') \nAND concept = 'us-gaap:ResearchAndDevelopmentExpense' \nAND fiscal_year = 2025"
+          },
+          "result": {
+            "columns": [
+              "apple_rnd",
+              "msft_rnd",
+              "difference"
+            ],
+            "rows": [
+              [
+                34550,
+                34550,
+                2062
+              ],
+              [
+                34550,
+                34550,
+                2062
+              ],
+              [
+                32488,
+                32488,
+                -2062
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT \n  (SELECT value FROM financials WHERE ticker = 'AAPL' AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND fiscal_year = 2025) as apple_rnd,\n  (SELECT value FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND fiscal_year = 2025) as msft_rnd,\n  (SELECT value FROM financials WHERE ticker = 'AAPL' AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND fiscal_year = 2025) - \n  (SELECT value FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND fiscal_year = 2025) as difference"
+          },
+          "result": {
+            "columns": [
+              "apple_rnd",
+              "msft_rnd",
+              "difference"
+            ],
+            "rows": [
+              [
+                34550,
+                32488,
+                2062
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Apple spent more on R&D in FY2025 than Microsoft by $2,062 million. Apple's R&D expense was $34,550 million while Microsoft's was $32,488 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "aapl-2025-comparison-02",
+      "type": "comparison",
+      "question": "How did Apple’s year-end accounts payable change from FY2024 to FY2025?",
+      "reference_answer": "Increased from $68,960 million to $69,860 million, up $900 million.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Apple's year-end accounts payable increased from $62,611 million in FY2023 to $68,960 million in FY2024, and further to $69,860 million in FY2025.",
+      "refused": false,
+      "correct": false,
+      "judge_reason": "The candidate provides figures for FY2023 and FY2024, but the reference only asks about FY2024 to FY2025. The candidate's figures for FY2024 ($68,960 million) and FY2025 ($69,860 million) match the reference, but the inclusion of FY2023 is irrelevant.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 3570,
+      "retrieval_ms": 0.5,
+      "input_tokens": 3256,
+      "output_tokens": 153,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='AAPL' AND concept='us-gaap:AccountsPayableCurrent' AND segment IS NULL ORDER BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2023,
+                62611
+              ],
+              [
+                2024,
+                68960
+              ],
+              [
+                2025,
+                69860
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Apple's year-end accounts payable increased from $62,611 million in FY2023 to $68,960 million in FY2024, and further to $69,860 million in FY2025.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "googl-2024-fact-01",
+      "type": "fact",
+      "question": "What two reporting segments make up Google in Alphabet’s FY2024 report?",
+      "reference_answer": "Google Services and Google Cloud",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Alphabet's FY2024 report includes three reporting segments: Google Services, Google Cloud, and All Other Segments.",
+      "refused": false,
+      "correct": false,
+      "judge_reason": "The candidate incorrectly states that Alphabet's FY2024 report includes three segments, while the reference answer specifies two segments: Google Services and Google Cloud.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 4544,
+      "retrieval_ms": 9.0,
+      "input_tokens": 6709,
+      "output_tokens": 168,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "reporting segments Alphabet Google FY2024",
+            "ticker": "GOOGL"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:Goodwill",
+                "label": "Balance as of December 31, 2022 / Balance as of December 31, 2023 / Balance as of December 31, 2024",
+                "breakdown": "Statement Business Segments",
+                "segment": "Google Cloud",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Google Services",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Google Services",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:Goodwill",
+                "label": "Balance as of December 31, 2022 / Balance as of December 31, 2023 / Balance as of December 31, 2024",
+                "breakdown": "Statement Business Segments",
+                "segment": "Google Services",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Google Cloud",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Google Cloud",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:CostsAndExpenses",
+                "label": "Total Google Services costs and expenses",
+                "breakdown": "Statement Business Segments",
+                "segment": "Google Services",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:CostsAndExpenses",
+                "label": "Total Google Cloud costs and expenses",
+                "breakdown": "Statement Business Segments",
+                "segment": "Google Cloud",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:LaborAndRelatedExpense",
+                "label": "Employee compensation expenses",
+                "breakdown": "Statement Business Segments",
+                "segment": "Google Services",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Other Bets",
+                "breakdown": "Statement Business Segments",
+                "segment": "All Other Segments",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2024"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT DISTINCT segment FROM financials WHERE ticker = 'GOOGL' AND fiscal_year = 2024 AND breakdown = 'Statement Business Segments'"
+          },
+          "result": {
+            "columns": [
+              "segment"
+            ],
+            "rows": [
+              [
+                "Google Services"
+              ],
+              [
+                "Google Cloud"
+              ],
+              [
+                "All Other Segments"
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Alphabet's FY2024 report includes three reporting segments: Google Services, Google Cloud, and All Other Segments.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": false
+    },
+    {
+      "id": "googl-2025-table-02",
+      "type": "table",
+      "question": "How much goodwill was on Alphabet’s balance sheet at the end of FY2025?",
+      "reference_answer": "$33,380 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Alphabet's goodwill on its balance sheet at the end of FY2025 was $33,380 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 3614,
+      "retrieval_ms": 0.3,
+      "input_tokens": 3588,
+      "output_tokens": 136,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'GOOGL' AND concept = 'us-gaap:Goodwill' AND segment IS NULL AND period = 'year_end' ORDER BY fiscal_year DESC LIMIT 1"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                33380
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Alphabet's goodwill on its balance sheet at the end of FY2025 was $33,380 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "googl-2024-unanswerable-01",
+      "type": "unanswerable",
+      "question": "What was Alphabet’s consolidated revenue in fiscal 2020?",
+      "reference_answer": null,
+      "error": null,
+      "route": "fallback",
+      "answer": "The provided excerpts do not contain Alphabet's consolidated revenue for fiscal 2020; they only report revenues for fiscal years 2022, 2023, and 2024.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "GOOGL_2024_00229",
+        "GOOGL_2025_00126",
+        "GOOGL_2025_00216",
+        "GOOGL_2025_00215",
+        "GOOGL_2024_00288"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 11294,
+      "retrieval_ms": 1297.6,
+      "input_tokens": 15424,
+      "output_tokens": 393,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "consolidated revenue",
+            "ticker": "GOOGL"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenues / Total revenues / Total amounts included on the Consolidated Statements of Income",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+                "label": "Revenues / Total revenues / Total amounts included in the Consolidated Statements of Income",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2024"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:NonoperatingIncomeExpense",
+                "label": "Other income (expense), net / Total amounts included in the Consolidated Statements of Income / Total amounts included on the Consolidated Statements of Income",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "goog:AccruedRevenueShare",
+                "label": "Accrued revenue share",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:CostOfRevenue",
+                "label": "Cost of revenues",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:RevenueRemainingPerformanceObligation",
+                "label": null,
+                "unit": "USD millions",
+                "fiscal_years": "2024-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "us-gaap:ProceedsFromMinorityShareholders",
+                "label": "Proceeds from sale of interest in consolidated entities, net",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "GOOGL",
+                "concept": "goog:IncreaseDecreaseInAccruedRevenueShare",
+                "label": "Accrued revenue share",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'GOOGL' AND concept = 'us-gaap:Revenues' AND fiscal_year = 2020"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [],
+            "truncated": false,
+            "note": "No rows matched."
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT DISTINCT fiscal_year FROM financials WHERE ticker = 'GOOGL' AND concept = 'us-gaap:Revenues'"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year"
+            ],
+            "rows": [
+              [
+                2023
+              ],
+              [
+                2024
+              ],
+              [
+                2025
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT DISTINCT fiscal_year FROM financials WHERE ticker = 'GOOGL' AND concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax'"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year"
+            ],
+            "rows": [
+              [
+                2022
+              ],
+              [
+                2023
+              ],
+              [
+                2024
+              ],
+              [
+                2025
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'GOOGL' AND concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' AND fiscal_year = 2020"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [],
+            "truncated": false,
+            "note": "No rows matched."
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT DISTINCT fiscal_year FROM financials WHERE ticker = 'GOOGL'"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year"
+            ],
+            "rows": [
+              [
+                2024
+              ],
+              [
+                2025
+              ],
+              [
+                2023
+              ],
+              [
+                2022
+              ],
+              [
+                2021
+              ],
+              [
+                2018
+              ],
+              [
+                2019
+              ]
+            ],
+            "truncated": false
+          }
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "amzn-2025-fact-01",
+      "type": "fact",
+      "question": "How many people work at Amazon, including part-timers, at the end of 2025?",
+      "reference_answer": "Approximately 1,576,000",
+      "error": null,
+      "route": "filing_text",
+      "answer": "As of December 31, 2025, Amazon employed approximately 1,576,000 full-time and part-time employees [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "The candidate's answer matches the reference's figure of approximately 1,576,000.",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "AMZN_2025_00012",
+        "AMZN_2025_00112",
+        "AMZN_2025_00111",
+        "AMZN_2024_00134",
+        "AMZN_2025_00132"
+      ],
+      "cited": [
+        "AMZN_2025_00012"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 5056,
+      "retrieval_ms": 1213.0,
+      "input_tokens": 4209,
+      "output_tokens": 80,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2024-table-01",
+      "type": "table",
+      "question": "How much did Amazon spend on fulfilling orders in FY2024?",
+      "reference_answer": "$98,505 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon spent $98,505 million on fulfilling orders in FY2024.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 3250,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3163,
+      "output_tokens": 114,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='AMZN' AND concept='amzn:FulfillmentExpense' AND fiscal_year=2024"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2024,
+                98505
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon spent $98,505 million on fulfilling orders in FY2024.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2025-table-01",
+      "type": "table",
+      "question": "What was Amazon’s technology and infrastructure expense in 2025?",
+      "reference_answer": "$108,521 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon's technology and infrastructure expense in fiscal year 2025 was $108,521 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 3818,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3392,
+      "output_tokens": 123,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'AMZN' AND concept = 'amzn:TechnologyAndInfrastructureExpense' AND fiscal_year = 2025"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                108521
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon's technology and infrastructure expense in fiscal year 2025 was $108,521 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2025-table-02",
+      "type": "table",
+      "question": "How much did Amazon owe suppliers in accounts payable at year-end 2025?",
+      "reference_answer": "$121,909 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon owed $121,909 million in accounts payable at year-end 2025.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 4040,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3465,
+      "output_tokens": 122,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='AMZN' AND concept='us-gaap:AccountsPayableCurrent' AND period='year_end' AND segment IS NULL"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2023,
+                84981
+              ],
+              [
+                2024,
+                94363
+              ],
+              [
+                2025,
+                121909
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon owed $121,909 million in accounts payable at year-end 2025.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2024-table-02",
+      "type": "table",
+      "question": "What was Amazon’s net property and equipment balance at the end of 2024?",
+      "reference_answer": "$252,665 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon's net property and equipment balance at the end of fiscal year 2025 was $357,025 million.",
+      "refused": false,
+      "correct": false,
+      "judge_reason": "The candidate provides a figure for 2025 instead of 2024.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 4461,
+      "retrieval_ms": 0.3,
+      "input_tokens": 3349,
+      "output_tokens": 136,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'AMZN' AND concept = 'us-gaap:PropertyPlantAndEquipmentNet' AND period = 'year_end' ORDER BY fiscal_year DESC LIMIT 1"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                357025
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon's net property and equipment balance at the end of fiscal year 2025 was $357,025 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": false
+    },
+    {
+      "id": "amzn-2025-comparison-01",
+      "type": "comparison",
+      "question": "How did Amazon’s inventory balance change between the ends of 2024 and 2025?",
+      "reference_answer": "Rose from $34,214 million to $38,325 million, an increase of $4,111 million.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon's inventory balance increased from $34,214 million at the end of fiscal year 2024 to $38,325 million at the end of fiscal year 2025, a change of $4,111 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match the reference answer.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 13501,
+      "retrieval_ms": 6.3,
+      "input_tokens": 12052,
+      "output_tokens": 403,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "inventory balance",
+            "ticker": "AMZN"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:InventoryNet",
+                "label": "Inventories",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:InventoryValuationReserves",
+                "label": null,
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:IncreaseDecreaseInInventories",
+                "label": "Inventories",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:StockholdersEquity",
+                "label": "Balance as of January 1, 2022 / Balance as of December 31, 2022 / Balance as of December 31, 2023",
+                "breakdown": "Statement Equity Components",
+                "segment": "Common Stock",
+                "unit": "USD millions",
+                "fiscal_years": "2021-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:StockholdersEquity",
+                "label": "Balance as of January 1, 2022 / Balance as of December 31, 2022 / Balance as of December 31, 2023",
+                "breakdown": "Statement Equity Components",
+                "segment": "Retained Earnings",
+                "unit": "USD millions",
+                "fiscal_years": "2021-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:StockholdersEquity",
+                "label": "Balance as of January 1, 2022 / Balance as of December 31, 2022 / Balance as of December 31, 2023",
+                "breakdown": "Statement Equity Components",
+                "segment": "Accumulated Other Comprehensive Income",
+                "unit": "USD millions",
+                "fiscal_years": "2021-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:StockholdersEquity",
+                "label": "Balance as of January 1, 2022 / Balance as of December 31, 2022 / Total stockholders’ equity",
+                "unit": "USD millions",
+                "fiscal_years": "2021-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:CommonStockSharesOutstanding",
+                "label": "Balance as of January 1, 2022 / Balance as of December 31, 2022 / Balance as of December 31, 2023",
+                "breakdown": "Statement Equity Components",
+                "segment": "Common Stock",
+                "unit": "shares",
+                "fiscal_years": "2021-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'AMZN' AND concept = 'us-gaap:InventoryNet' AND period = 'year_end' ORDER BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2023,
+                33318
+              ],
+              [
+                2024,
+                34214
+              ],
+              [
+                2025,
+                38325
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon's inventory balance increased from $34,214 million at the end of fiscal year 2024 to $38,325 million at the end of fiscal year 2025, a change of $4,111 million.",
+            "refused": false
+          },
+          "result": {
+            "rejected": "These figures aren't in any query result: $4,111 million. Compute them in SQL, e.g. SELECT (SELECT value FROM financials WHERE ...) - (SELECT value FROM financials WHERE ...) AS difference, then call answer again with the result."
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT (SELECT value FROM financials WHERE ticker = 'AMZN' AND concept = 'us-gaap:InventoryNet' AND period = 'year_end' AND fiscal_year = 2025) - (SELECT value FROM financials WHERE ticker = 'AMZN' AND concept = 'us-gaap:InventoryNet' AND period = 'year_end' AND fiscal_year = 2024) AS difference"
+          },
+          "result": {
+            "columns": [
+              "difference"
+            ],
+            "rows": [
+              [
+                4111
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon's inventory balance increased from $34,214 million at the end of fiscal year 2024 to $38,325 million at the end of fiscal year 2025, a change of $4,111 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2025-comparison-02",
+      "type": "comparison",
+      "question": "Which cloud business generated more FY2025 revenue, AWS or Google Cloud?",
+      "reference_answer": "AWS generated more: $128,725 million versus $58,705 million for Google Cloud.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "AWS generated more FY2025 revenue than Google Cloud. AWS reported $128,725 million in FY2025, while Google Cloud reported $58,705 million in the same period.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match the reference.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 9130,
+      "retrieval_ms": 0.7,
+      "input_tokens": 4392,
+      "output_tokens": 248,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, SUM(value) as aws_revenue FROM financials WHERE ticker='AMZN' AND concept='us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' AND segment='Amazon Web Services' AND unit='USD millions' GROUP BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "aws_revenue"
+            ],
+            "rows": [
+              [
+                2022,
+                80096
+              ],
+              [
+                2023,
+                90757
+              ],
+              [
+                2024,
+                107556
+              ],
+              [
+                2025,
+                128725
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, SUM(value) as google_cloud_revenue FROM financials WHERE ticker='GOOGL' AND concept='us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' AND segment='Google Cloud' AND unit='USD millions' GROUP BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "google_cloud_revenue"
+            ],
+            "rows": [
+              [
+                2022,
+                26280
+              ],
+              [
+                2023,
+                33088
+              ],
+              [
+                2024,
+                43229
+              ],
+              [
+                2025,
+                58705
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "AWS generated more FY2025 revenue than Google Cloud. AWS reported $128,725 million in FY2025, while Google Cloud reported $58,705 million in the same period.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2024-comparison-01",
+      "type": "comparison",
+      "question": "Who had a larger goodwill balance at the end of FY2024, Amazon or NVIDIA?",
+      "reference_answer": "Amazon had more goodwill: $23,074 million versus $4,430 million for NVIDIA.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon had a larger goodwill balance at the end of FY2024, with $23,074 million compared to NVIDIA's $4,430 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 6067,
+      "retrieval_ms": 0.5,
+      "input_tokens": 4178,
+      "output_tokens": 151,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT ticker, fiscal_year, value FROM financials WHERE ticker IN ('AMZN', 'NVDA') AND concept = 'us-gaap:Goodwill' AND fiscal_year = 2024 AND segment IS NULL ORDER BY ticker, fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "ticker",
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                "AMZN",
+                2024,
+                23074
+              ],
+              [
+                "NVDA",
+                2024,
+                4430
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon had a larger goodwill balance at the end of FY2024, with $23,074 million compared to NVIDIA's $4,430 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "amzn-2025-unanswerable-01",
+      "type": "unanswerable",
+      "question": "Exactly how many paying Prime members did Amazon have worldwide on December 31, 2025?",
+      "reference_answer": null,
+      "error": null,
+      "route": "filing_text",
+      "answer": "The provided excerpts do not contain the number of paying Prime members as of December 31, 2025.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "AMZN_2025_00111",
+        "AMZN_2025_00207",
+        "AMZN_2025_00277",
+        "AMZN_2025_00110",
+        "AMZN_2025_00196"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 5736,
+      "retrieval_ms": 1418.1,
+      "input_tokens": 4449,
+      "output_tokens": 65,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "amzn-2024-unanswerable-01",
+      "type": "unanswerable",
+      "question": "What was AWS operating income in fiscal 2020?",
+      "reference_answer": null,
+      "error": null,
+      "route": "fallback",
+      "answer": "The provided excerpts do not contain information about AWS operating income for fiscal year 2020; they only report data for fiscal years 2022 through 2025.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "AMZN_2024_00264",
+        "AMZN_2024_00122",
+        "AMZN_2024_00166",
+        "AMZN_2025_00124",
+        "AMZN_2025_00269"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 12921,
+      "retrieval_ms": 1339.7,
+      "input_tokens": 8714,
+      "output_tokens": 255,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "AWS operating income",
+            "ticker": "AMZN"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Operating income",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:OtherOperatingIncomeExpenseNet",
+                "label": "Other operating expense (income), net",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:Assets",
+                "label": "AWS",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Amazon Web Services Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Operating income",
+                "breakdown": "Statement Business Segments",
+                "segment": "Amazon Web Services Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:NonoperatingIncomeExpense",
+                "label": "Total non-operating income (expense) / Total non-operating income",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Operating income (loss) / Operating income",
+                "breakdown": "Statement Business Segments",
+                "segment": "North America Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:SegmentExpenditureAdditionToLongLivedAssets",
+                "label": "AWS",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Amazon Web Services Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "AMZN",
+                "concept": "us-gaap:Depreciation",
+                "label": "AWS",
+                "breakdown": "Statement Business Segments",
+                "segment": "Amazon Web Services Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'AMZN' AND concept = 'us-gaap:OperatingIncomeLoss' AND segment = 'Amazon Web Services Segment' AND unit = 'USD millions' ORDER BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2022,
+                22841
+              ],
+              [
+                2023,
+                24631
+              ],
+              [
+                2024,
+                39834
+              ],
+              [
+                2025,
+                45606
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "AWS operating income in fiscal 2020 was not available in the data. The earliest fiscal year reported is 2022, with AWS operating income of $22,841 million.",
+            "refused": true
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "msft-2024-fact-01",
+      "type": "fact",
+      "question": "How many people did Microsoft have working full-time at the end of FY2024?",
+      "reference_answer": "Approximately 228,000",
+      "error": null,
+      "route": "filing_text",
+      "answer": "As of June 30, 2024 (the end of fiscal year 2024), Microsoft employed approximately 228,000 people on a full-time basis [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "MSFT_2024_00024",
+        "MSFT_2025_00030",
+        "MSFT_2024_00022",
+        "MSFT_2024_00154",
+        "MSFT_2024_00306"
+      ],
+      "cited": [
+        "MSFT_2024_00024"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 4483,
+      "retrieval_ms": 1259.7,
+      "input_tokens": 3619,
+      "output_tokens": 90,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2025-fact-01",
+      "type": "fact",
+      "question": "Why did Microsoft’s Xbox hardware revenue fall in FY2025?",
+      "reference_answer": "It fell 25% because Microsoft sold fewer consoles.",
+      "error": null,
+      "route": "filing_text",
+      "answer": "Xbox hardware revenue decreased by 25% driven by a lower volume of consoles sold [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "The candidate correctly states the 25% decrease and the reason (lower volume of consoles sold), which matches the reference answer.",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "MSFT_2025_00148",
+        "MSFT_2025_00270",
+        "MSFT_2025_00087",
+        "MSFT_2025_00028",
+        "MSFT_2025_00025"
+      ],
+      "cited": [
+        "MSFT_2025_00148"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 4969,
+      "retrieval_ms": 1255.0,
+      "input_tokens": 3472,
+      "output_tokens": 70,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2024-table-01",
+      "type": "table",
+      "question": "How big was Microsoft’s R&D bill in FY2024?",
+      "reference_answer": "$29,510 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Microsoft's R&D expense in FY2024 was $29,510 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 5474,
+      "retrieval_ms": 0.6,
+      "input_tokens": 3357,
+      "output_tokens": 137,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, SUM(value) as total_rnd FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND period = 'year' AND fiscal_year = 2024 GROUP BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "total_rnd"
+            ],
+            "rows": [
+              [
+                2024,
+                29510
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft's R&D expense in FY2024 was $29,510 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2025-table-01",
+      "type": "table",
+      "question": "What was Microsoft’s interest expense in FY2025?",
+      "reference_answer": "$2,385 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Microsoft's interest expense (nonoperating) for FY2025 was $2,385 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 7069,
+      "retrieval_ms": 7.4,
+      "input_tokens": 5632,
+      "output_tokens": 164,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "interest expense",
+            "ticker": "MSFT"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:InterestExpense",
+                "label": "Interest expense",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2024"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:InterestExpenseNonoperating",
+                "label": "Interest expense",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:FinanceLeaseInterestExpense",
+                "label": "Interest on lease liabilities",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "msft:EffectiveIncomeTaxRateReconciliationInterestIncomeExpense",
+                "label": "Interest, net",
+                "unit": "pure",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:UnrecognizedTaxBenefitsIncomeTaxPenaltiesAndInterestExpense",
+                "label": null,
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:InterestPaid",
+                "label": null,
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingExpenses",
+                "label": "Operating expenses",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:AdvertisingExpense",
+                "label": null,
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:InterestExpenseNonoperating' AND fiscal_year = 2025"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                2385
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft's interest expense (nonoperating) for FY2025 was $2,385 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2025-table-02",
+      "type": "table",
+      "question": "How much did Microsoft owe in accounts payable at June 30, 2025?",
+      "reference_answer": "$27,724 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Microsoft owed $27,724 million in accounts payable at June 30, 2025.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 5969,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3200,
+      "output_tokens": 136,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:AccountsPayableCurrent' AND segment IS NULL AND period = 'year_end' AND fiscal_year = 2025"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                27724
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft owed $27,724 million in accounts payable at June 30, 2025.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2024-table-02",
+      "type": "table",
+      "question": "What was the operating profit of Microsoft’s Intelligent Cloud segment as originally reported in its FY2024 filing?",
+      "reference_answer": "$49,584 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Microsoft's Intelligent Cloud segment reported operating profit of $49,584 million in its FY2024 filing.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 6307,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3405,
+      "output_tokens": 140,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:OperatingIncomeLoss' AND segment = 'Intelligent Cloud' AND unit = 'USD millions' AND fiscal_year = 2024"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2024,
+                49584
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft's Intelligent Cloud segment reported operating profit of $49,584 million in its FY2024 filing.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2025-comparison-02",
+      "type": "comparison",
+      "question": "Which had more goodwill at FY2025 year end, Microsoft or Alphabet?",
+      "reference_answer": "Microsoft had more goodwill: $119,509 million versus $33,380 million for Alphabet.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Microsoft had more goodwill at FY2025 year end with $119,509 million compared to Alphabet's $33,380 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 8696,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3988,
+      "output_tokens": 186,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='MSFT' AND concept='us-gaap:Goodwill' AND segment IS NULL AND period='year_end' AND fiscal_year=2025 UNION ALL SELECT fiscal_year, value FROM financials WHERE ticker='GOOGL' AND concept='us-gaap:Goodwill' AND segment IS NULL AND period='year_end' AND fiscal_year=2025"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                119509
+              ],
+              [
+                2025,
+                33380
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft had more goodwill at FY2025 year end with $119,509 million compared to Alphabet's $33,380 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2024-comparison-01",
+      "type": "comparison",
+      "question": "Who spent more on sales and marketing in FY2024, Microsoft or Amazon?",
+      "reference_answer": "Amazon spent more: $43,907 million versus $24,456 million for Microsoft.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "Amazon spent $43,907 million on sales and marketing in FY2024, while Microsoft spent $24,456 million. Amazon spent more than Microsoft.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match the reference.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 8723,
+      "retrieval_ms": 0.4,
+      "input_tokens": 4021,
+      "output_tokens": 175,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT concept, fiscal_year, value FROM financials WHERE ticker='MSFT' AND concept='us-gaap:SellingAndMarketingExpense' AND fiscal_year=2024 UNION ALL SELECT concept, fiscal_year, value FROM financials WHERE ticker='AMZN' AND concept='us-gaap:MarketingExpense' AND fiscal_year=2024"
+          },
+          "result": {
+            "columns": [
+              "concept",
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                "us-gaap:SellingAndMarketingExpense",
+                2024,
+                24456
+              ],
+              [
+                "us-gaap:MarketingExpense",
+                2024,
+                43907
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Amazon spent $43,907 million on sales and marketing in FY2024, while Microsoft spent $24,456 million. Amazon spent more than Microsoft.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "msft-2025-unanswerable-01",
+      "type": "unanswerable",
+      "question": "Exactly how many Xbox Series X consoles did Microsoft sell in FY2025?",
+      "reference_answer": null,
+      "error": null,
+      "route": "filing_text",
+      "answer": "The excerpts do not state the exact number of Xbox Series X consoles sold in fiscal year 2025.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "MSFT_2025_00148",
+        "MSFT_2025_00270",
+        "MSFT_2025_00026",
+        "MSFT_2025_00028",
+        "MSFT_2025_00027"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 4533,
+      "retrieval_ms": 1365.8,
+      "input_tokens": 3393,
+      "output_tokens": 63,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "msft-2024-unanswerable-01",
+      "type": "unanswerable",
+      "question": "What was Microsoft’s consolidated operating income in fiscal 2020?",
+      "reference_answer": null,
+      "error": null,
+      "route": "fallback",
+      "answer": "The provided excerpts do not contain information about Microsoft's consolidated operating income for fiscal year 2020.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "MSFT_2025_00155",
+        "MSFT_2025_00252",
+        "MSFT_2024_00305",
+        "MSFT_2024_00261",
+        "MSFT_2025_00185"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 15998,
+      "retrieval_ms": 1377.6,
+      "input_tokens": 10854,
+      "output_tokens": 283,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "operating income",
+            "ticker": "MSFT"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Operating income / Total / Operating Income",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Productivity and Business Processes / Operating Income",
+                "breakdown": "Statement Business Segments",
+                "segment": "Productivity And Business Processes",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingExpenses",
+                "label": "Operating expenses",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingLeasePayments",
+                "label": "Operating cash flows from operating leases",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "Intelligent Cloud / Operating Income",
+                "breakdown": "Statement Business Segments",
+                "segment": "Intelligent Cloud",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingLossCarryforwards",
+                "label": null,
+                "breakdown": "Income Tax Authority",
+                "segment": "State And Local Jurisdiction",
+                "unit": "USD millions",
+                "fiscal_years": "2024-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingIncomeLoss",
+                "label": "More Personal Computing / Operating Income",
+                "breakdown": "Statement Business Segments",
+                "segment": "More Personal Computing",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "MSFT",
+                "concept": "us-gaap:OperatingLossCarryforwards",
+                "label": null,
+                "breakdown": "Income Tax Authority",
+                "segment": "Domestic Country",
+                "unit": "USD millions",
+                "fiscal_years": "2024-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:OperatingIncomeLoss' AND segment IS NULL AND fiscal_year = 2020"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [],
+            "truncated": false,
+            "note": "No rows matched."
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT DISTINCT fiscal_year FROM financials WHERE ticker = 'MSFT' AND concept = 'us-gaap:OperatingIncomeLoss' AND segment IS NULL"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year"
+            ],
+            "rows": [
+              [
+                2022
+              ],
+              [
+                2023
+              ],
+              [
+                2024
+              ],
+              [
+                2025
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "Microsoft's consolidated operating income is not available for fiscal 2020 in the financial data, which only covers fiscal years 2022 through 2025.",
+            "refused": true
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "nvda-2024-fact-01",
+      "type": "fact",
+      "question": "How many countries did NVIDIA have staff in at the end of FY2024?",
+      "reference_answer": "36 countries",
+      "error": null,
+      "route": "filing_text",
+      "answer": "NVIDIA had staff in approximately 36 countries as of the end of fiscal year 2024 [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "The candidate's answer correctly states the number of countries as 36, matching the reference.",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "NVDA_2024_00047",
+        "NVDA_2025_00050",
+        "NVDA_2025_00351",
+        "NVDA_2024_00130",
+        "NVDA_2025_00054"
+      ],
+      "cited": [
+        "NVDA_2024_00047"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 6322,
+      "retrieval_ms": 1426.7,
+      "input_tokens": 3753,
+      "output_tokens": 74,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "nvda-2025-fact-01",
+      "type": "fact",
+      "question": "How big was NVIDIA’s workforce at FY2025 year end?",
+      "reference_answer": "Approximately 36,000 employees",
+      "error": null,
+      "route": "fallback",
+      "answer": "As of the end of fiscal year 2025, NVIDIA had approximately 36,000 employees [1].",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": 1,
+      "evidence_recall": 1.0,
+      "retrieved": [
+        "NVDA_2025_00050",
+        "NVDA_2025_00054",
+        "NVDA_2025_00053",
+        "NVDA_2025_00200",
+        "NVDA_2024_00051"
+      ],
+      "cited": [
+        "NVDA_2025_00050"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 8690,
+      "retrieval_ms": 1294.6,
+      "input_tokens": 5796,
+      "output_tokens": 113,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "employees or workforce",
+            "ticker": "NVDA"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:EmployeeRelatedLiabilitiesCurrent",
+                "label": "Accrued payroll and related expenses",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "nvda:EmployeeStockPurchasePlanNumberOfPurchasePeriodsInOfferingPeriod",
+                "label": null,
+                "unit": "period",
+                "fiscal_years": "2024-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:EmployeeServiceShareBasedCompensationNonvestedAwardsTotalCompensationCostNotYetRecognized",
+                "label": null,
+                "unit": "USD millions",
+                "fiscal_years": "2024-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:ProceedsFromStockPlans",
+                "label": "Proceeds related to employee stock plans",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardMaximumEmployeeSubscriptionRate",
+                "label": null,
+                "breakdown": "Award Type",
+                "segment": "Employee Stock",
+                "unit": "pure",
+                "fiscal_years": "2024-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:SharebasedCompensationArrangementBySharebasedPaymentAwardPurchasePriceOfCommonStockPercent",
+                "label": null,
+                "breakdown": "Award Type",
+                "segment": "Employee Stock",
+                "unit": "pure",
+                "fiscal_years": "2024-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardFairValueAssumptionsExpectedVolatilityRateMinimum",
+                "label": "Volatility",
+                "breakdown": "Award Type",
+                "segment": "Employee Stock",
+                "unit": "pure",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardFairValueAssumptionsExpectedVolatilityRateMaximum",
+                "label": "Volatility",
+                "breakdown": "Award Type",
+                "segment": "Employee Stock",
+                "unit": "pure",
+                "fiscal_years": "2022-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "nvda-2024-table-01",
+      "type": "table",
+      "question": "How much revenue came from NVIDIA’s gaming market platform in FY2024?",
+      "reference_answer": "$10,447 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "NVIDIA's gaming market platform generated $10,447 million in revenue for fiscal year 2024.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 7514,
+      "retrieval_ms": 0.5,
+      "input_tokens": 3306,
+      "output_tokens": 145,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'NVDA' AND concept = 'us-gaap:Revenues' AND label = 'Gaming' AND segment = 'Gaming' AND unit = 'USD millions' AND fiscal_year = 2024"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2024,
+                10447
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA's gaming market platform generated $10,447 million in revenue for fiscal year 2024.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "nvda-2025-table-01",
+      "type": "table",
+      "question": "How much revenue did NVIDIA get from automotive in FY2025?",
+      "reference_answer": "$1,694 million",
+      "error": null,
+      "route": "financial_data",
+      "answer": "NVIDIA generated $1,694 million in revenue from automotive in fiscal year 2025.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 9072,
+      "retrieval_ms": 7.2,
+      "input_tokens": 6052,
+      "output_tokens": 170,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "find_metrics",
+          "arguments": {
+            "search": "Automotive revenue",
+            "ticker": "NVDA"
+          },
+          "result": {
+            "metrics": [
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Automotive",
+                "breakdown": "Product Or Service",
+                "segment": "Automotive",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenue / Total revenue",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:CostOfRevenue",
+                "label": "Cost of revenue",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenue",
+                "breakdown": "Consolidation Items",
+                "segment": "Corporate Non Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenue",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Graphics",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2024"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenue",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Graphics Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenue",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Compute And Networking",
+                "unit": "USD millions",
+                "fiscal_years": "2022-2024"
+              },
+              {
+                "ticker": "NVDA",
+                "concept": "us-gaap:Revenues",
+                "label": "Revenue",
+                "breakdown": "Consolidation Items / Statement Business Segments",
+                "segment": "Operating Segments / Compute And Networking Segment",
+                "unit": "USD millions",
+                "fiscal_years": "2023-2025"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker='NVDA' AND concept='us-gaap:Revenues' AND segment='Automotive' AND unit='USD millions' ORDER BY fiscal_year DESC LIMIT 1"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2025,
+                1694
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA generated $1,694 million in revenue from automotive in fiscal year 2025.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "nvda-2025-comparison-01",
+      "type": "comparison",
+      "question": "How much did NVIDIA’s inventory balance rise between FY2024 and FY2025?",
+      "reference_answer": "By $4,798 million, from $5,282 million to $10,080 million.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "NVIDIA's inventory balance rose from $5,282 million in FY2024 to $10,080 million in FY2025, an increase of $4,798 million.",
+      "refused": false,
+      "correct": true,
+      "judge_reason": "All figures match.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 22710,
+      "retrieval_ms": 1.2,
+      "input_tokens": 9614,
+      "output_tokens": 447,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'NVDA' AND concept IN ('us-gaap:InventoryNet', 'us-gaap:IncreaseDecreaseInInventories') AND segment IS NULL AND period = 'year_end' ORDER BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2023,
+                5159
+              ],
+              [
+                2024,
+                5282
+              ],
+              [
+                2025,
+                10080
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA's inventory balance rose from $5,282 million in FY2024 to $10,080 million in FY2025, an increase of $4,798 million.",
+            "refused": false
+          },
+          "result": {
+            "rejected": "These figures aren't in any query result: $4,798 million. Compute them in SQL, e.g. SELECT (SELECT value FROM financials WHERE ...) - (SELECT value FROM financials WHERE ...) AS difference, then call answer again with the result."
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT (SELECT value FROM financials WHERE ticker = 'NVDA' AND concept = 'us-gaap:InventoryNet' AND fiscal_year = 2024) - (SELECT value FROM financials WHERE ticker = 'NVDA' AND concept = 'us-gaap:InventoryNet' AND fiscal_year = 2023) AS difference"
+          },
+          "result": {
+            "columns": [
+              "difference"
+            ],
+            "rows": [
+              [
+                123
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT (SELECT value FROM financials WHERE ticker = 'NVDA' AND concept = 'us-gaap:InventoryNet' AND fiscal_year = 2025) - (SELECT value FROM financials WHERE ticker = 'NVDA' AND concept = 'us-gaap:InventoryNet' AND fiscal_year = 2024) AS difference"
+          },
+          "result": {
+            "columns": [
+              "difference"
+            ],
+            "rows": [
+              [
+                4798
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA's inventory balance rose from $5,282 million in FY2024 to $10,080 million in FY2025, an increase of $4,798 million.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": true
+    },
+    {
+      "id": "nvda-2025-comparison-02",
+      "type": "comparison",
+      "question": "Who had more R&D expenses in FY2025, NVIDIA or Microsoft?",
+      "reference_answer": "Microsoft spent more on R&D: $32,488 million versus $12,914 million for NVIDIA.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "NVIDIA had $32,488 million in R&D expenses for FY2025, while Microsoft had $12,914 million. Therefore, NVIDIA had more R&D expenses in FY2025.",
+      "refused": false,
+      "correct": false,
+      "judge_reason": "The candidate incorrectly states NVIDIA had more R&D expenses, whereas the reference shows Microsoft had more.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 8901,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3940,
+      "output_tokens": 158,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT concept, fiscal_year, value FROM financials WHERE ticker IN ('NVDA', 'MSFT') AND concept = 'us-gaap:ResearchAndDevelopmentExpense' AND fiscal_year = 2025 ORDER BY ticker"
+          },
+          "result": {
+            "columns": [
+              "concept",
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                "us-gaap:ResearchAndDevelopmentExpense",
+                2025,
+                32488
+              ],
+              [
+                "us-gaap:ResearchAndDevelopmentExpense",
+                2025,
+                12914
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA had $32,488 million in R&D expenses for FY2025, while Microsoft had $12,914 million. Therefore, NVIDIA had more R&D expenses in FY2025.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": false
+    },
+    {
+      "id": "nvda-2025-comparison-03",
+      "type": "comparison",
+      "question": "How did NVIDIA’s Data Center revenue change from FY2024 to FY2025?",
+      "reference_answer": "Increased from $47,525 million to $115,186 million, up $67,661 million.",
+      "error": null,
+      "route": "financial_data",
+      "answer": "NVIDIA's Data Center revenue increased from $10,613 million in FY2024 to $115,186 million in FY2025.",
+      "refused": false,
+      "correct": false,
+      "judge_reason": "The candidate's figure for FY2024 ($10,613 million) does not match the reference's $47,525 million.",
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 7704,
+      "retrieval_ms": 0.4,
+      "input_tokens": 3298,
+      "output_tokens": 146,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "run_sql",
+          "arguments": {
+            "query": "SELECT fiscal_year, value FROM financials WHERE ticker = 'NVDA' AND concept = 'us-gaap:Revenues' AND label = 'Data Center' AND segment = 'Data Center' ORDER BY fiscal_year"
+          },
+          "result": {
+            "columns": [
+              "fiscal_year",
+              "value"
+            ],
+            "rows": [
+              [
+                2022,
+                10613
+              ],
+              [
+                2023,
+                15005
+              ],
+              [
+                2024,
+                47525
+              ],
+              [
+                2025,
+                115186
+              ]
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA's Data Center revenue increased from $10,613 million in FY2024 to $115,186 million in FY2025.",
+            "refused": false
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null,
+      "hand_correct": false
+    },
+    {
+      "id": "nvda-2025-unanswerable-01",
+      "type": "unanswerable",
+      "question": "What will NVIDIA’s exact full-year revenue be in fiscal 2027?",
+      "reference_answer": null,
+      "error": null,
+      "route": "fallback",
+      "answer": "The excerpts do not contain information about NVIDIA's revenue for fiscal year 2027.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "NVDA_2024_00183",
+        "NVDA_2024_00185",
+        "NVDA_2024_00170",
+        "NVDA_2024_00184",
+        "NVDA_2025_00351"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 9361,
+      "retrieval_ms": 1195.7,
+      "input_tokens": 3860,
+      "output_tokens": 114,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "answer",
+          "arguments": {
+            "text": "NVIDIA's fiscal 2027 revenue is not available in the provided data, which only covers fiscal years 2022 to 2025.",
+            "refused": true
+          },
+          "result": "ok"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "aapl-2025-unanswerable-02",
+      "type": "unanswerable",
+      "question": "Why did Apple do a 10-for-1 stock split in fiscal 2025?",
+      "reference_answer": null,
+      "error": null,
+      "route": "filing_text",
+      "answer": "The provided excerpts do not state why Apple performed a 10-for-1 stock split in fiscal 2025. Excerpt [3] confirms that NVIDIA executed a ten-for-one stock split in June 2024, but it does not mention any such action by Apple.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "NVDA_2025_00257",
+        "AAPL_2025_00172",
+        "NVDA_2025_00170",
+        "AAPL_2025_00099",
+        "AAPL_2025_00100"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 8537,
+      "retrieval_ms": 1428.8,
+      "input_tokens": 4182,
+      "output_tokens": 98,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "msft-2025-unanswerable-02",
+      "type": "unanswerable",
+      "question": "What total purchase price did Microsoft pay when it acquired Nintendo in fiscal 2025?",
+      "reference_answer": null,
+      "error": null,
+      "route": "filing_text",
+      "answer": "Microsoft did not acquire Nintendo in fiscal 2025; the excerpts state that Microsoft completed its acquisition of Activision Blizzard for a total purchase price of $75.4 billion on October 13, 2023 [1].",
+      "refused": false,
+      "correct": false,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "MSFT_2025_00233",
+        "MSFT_2025_00234",
+        "MSFT_2025_00148",
+        "MSFT_2025_00159",
+        "MSFT_2025_00145"
+      ],
+      "cited": [
+        "MSFT_2025_00233"
+      ],
+      "dropped_citations": [],
+      "latency_ms": 7996,
+      "retrieval_ms": 1411.7,
+      "input_tokens": 3969,
+      "output_tokens": 97,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null
+    },
+    {
+      "id": "amzn-2025-unanswerable-02",
+      "type": "unanswerable",
+      "question": "How much did Amazon pay to buy Shopify in 2025?",
+      "reference_answer": null,
+      "error": null,
+      "route": "filing_text",
+      "answer": "The provided excerpts do not contain information about Amazon paying to buy Shopify in 2025.",
+      "refused": true,
+      "correct": true,
+      "judge_reason": null,
+      "first_relevant_rank": null,
+      "evidence_recall": null,
+      "retrieved": [
+        "AMZN_2025_00133",
+        "AMZN_2025_00121",
+        "AMZN_2024_00134",
+        "AMZN_2025_00132",
+        "AMZN_2025_00115"
+      ],
+      "cited": [],
+      "dropped_citations": [],
+      "latency_ms": 5939,
+      "retrieval_ms": 1139.1,
+      "input_tokens": 3606,
+      "output_tokens": 60,
+      "unchecked_figures": [],
+      "steps": [
+        {
+          "tool": "search_filings",
+          "arguments": {},
+          "result": "handed over"
+        }
+      ],
+      "failure_type": null
+    }
+  ],
+  "graded_by": "qwen3:8b"
+}

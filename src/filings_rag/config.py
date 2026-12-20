@@ -58,6 +58,9 @@ class Settings:
     # Write out "R&D" and a few other abbreviations before searching (retrieval.py).
     spell_out_abbreviations: bool = True
     collection_name: str = "filings"
+    # "rag" answers every question from retrieved excerpts. "agent" routes first (agent.py):
+    # figures go to SQL over the XBRL facts (`filings-rag build-facts`), the rest to RAG.
+    answerer: str = "rag"
 
     # Models
     embedding_model: str = field(
@@ -128,6 +131,16 @@ class Settings:
     def models_dir(self) -> Path:
         """Downloaded embedding models. fastembed's default is a temp folder that gets wiped."""
         return self.root / "data" / "models"
+
+    @property
+    def facts_path(self) -> Path:
+        """The financial facts tagged in the filings (xbrl.py). Committed, like the index."""
+        return self.root / "data" / "facts" / "facts.sqlite"
+
+    @property
+    def facts_vectors_path(self) -> Path:
+        """Embeddings of the facts catalog, for find_metrics' meaning search."""
+        return self.root / "data" / "facts" / "catalog_vectors.npy"
 
     @property
     def eval_path(self) -> Path:

@@ -12,6 +12,7 @@ answered.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from dataclasses import dataclass
@@ -39,10 +40,37 @@ class LLMError(RuntimeError):
     pass
 
 
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict
+
+
+@dataclass
+class Turn:
+    """One model reply in a tool-using conversation: tool calls, and any text beside them."""
+
+    text: str
+    calls: list[ToolCall]
+    usage: Usage
+
+
 class LLM(Protocol):
     """What generation needs from a model. Tests pass a fake with the same method."""
 
     def structured(self, system: str, user: str, schema: type[T]) -> tuple[T, Usage]: ...
+
+
+class ToolLLM(LLM, Protocol):
+    """What the agent needs: structured replies, and turns that call tools.
+
+    `transcript` is provider-neutral: {"role": "user", "content"}, {"role": "assistant",
+    "content", "calls": [ToolCall]}, and {"role": "tool", "call": ToolCall, "content"}. Each tool
+    is {"name", "description", "parameters": JSON schema}.
+    """
+
+    def chat(self, system: str, transcript: list[dict], tools: list[dict]) -> Turn: ...
 
 
 def load_llm(settings: Settings) -> LLM:
@@ -111,6 +139,54 @@ class OllamaClient:
         )
         return schema.model_validate_json(response.message.content), usage
 
+    def chat(
+        self, system: str, transcript: list[dict], tools: list[dict], max_tokens: int = 2048
+    ) -> Turn:
+        model = self.settings.llm_model
+        messages = [{"role": "system", "content": system}]
+        for entry in transcript:
+            if entry["role"] == "assistant":
+                calls = [{"function": {"name": c.name, "arguments": c.arguments}}
+                         for c in entry["calls"]]  # fmt: skip
+                messages.append({"role": "assistant", "content": entry["content"],
+                                 "tool_calls": calls})  # fmt: skip
+            elif entry["role"] == "tool":
+                messages.append({"role": "tool", "content": entry["content"],
+                                 "tool_name": entry["call"].name})  # fmt: skip
+            else:
+                messages.append({"role": "user", "content": entry["content"]})
+        start = time.perf_counter()
+        try:
+            response = self.client.chat(
+                model=model,
+                messages=messages,
+                tools=[{"type": "function", "function": tool} for tool in tools],
+                think=self.settings.llm_think,
+                options={
+                    "num_ctx": self.settings.llm_context,
+                    "num_predict": max_tokens,
+                    "temperature": 0,
+                    "seed": 0,
+                },  # fmt: skip
+            )
+        except ConnectionError as exc:
+            raise LLMError("Can't reach Ollama. Start the Ollama app and try again.") from exc
+        except self.ollama.ResponseError as exc:
+            raise LLMError(f"Ollama error: {exc}") from exc
+        if response.done_reason == "length":
+            raise LLMError(f"The reply hit the {max_tokens:,}-token output limit.")
+        calls = [
+            ToolCall(id=f"call_{n}", name=c.function.name, arguments=dict(c.function.arguments))
+            for n, c in enumerate(response.message.tool_calls or [])
+        ]
+        usage = Usage(
+            input_tokens=response.prompt_eval_count or 0,
+            output_tokens=response.eval_count or 0,
+            latency_ms=(time.perf_counter() - start) * 1000,
+            model=model,
+        )
+        return Turn(text=response.message.content or "", calls=calls, usage=usage)
+
 
 class OpenAICompatibleClient:
     """An OpenAI-compatible chat API (Groq by default). The key comes from LLM_API_KEY, in .env
@@ -147,26 +223,7 @@ class OpenAICompatibleClient:
             "seed": 0,
             "max_completion_tokens": max_tokens,
         }
-        start = time.perf_counter()
-        for attempt in range(self.retries + 1):
-            try:
-                response = self.client.post("/chat/completions", json=body)
-            except httpx.HTTPError as exc:
-                raise LLMError(f"Can't reach {self.settings.llm_base_url}: {exc}") from exc
-            invalid_json = response.status_code == 400 and "json_validate_failed" in response.text
-            if not (response.status_code == 429 or invalid_json) or attempt == self.retries:
-                break
-            if response.status_code == 429:
-                time.sleep(min(float(response.headers.get("retry-after", 2)), 30))
-        latency_ms = (time.perf_counter() - start) * 1000
-
-        if response.status_code == 401:
-            raise LLMError("The hosted model rejected LLM_API_KEY.")
-        if response.status_code == 429:
-            raise LLMError("The hosted model's free rate limit is used up. Try again later.")
-        if response.status_code >= 400:
-            raise LLMError(f"Hosted model error {response.status_code}: {response.text[:300]}")
-        data = response.json()
+        data, latency_ms = self._post(body)
         choice = data["choices"][0]
         if choice.get("finish_reason") == "length":
             raise LLMError(
@@ -176,12 +233,81 @@ class OpenAICompatibleClient:
             reply = schema.model_validate_json(choice["message"]["content"] or "")
         except ValidationError as exc:
             raise LLMError(f"The hosted model's reply didn't match the schema: {exc}") from exc
+        return reply, self._usage(data, latency_ms)
+
+    def chat(
+        self, system: str, transcript: list[dict], tools: list[dict], max_tokens: int = 2048
+    ) -> Turn:
+        messages = [{"role": "system", "content": system}]
+        for entry in transcript:
+            if entry["role"] == "assistant":
+                calls = [
+                    {"id": c.id, "type": "function",
+                     "function": {"name": c.name, "arguments": json.dumps(c.arguments)}}
+                    for c in entry["calls"]
+                ]  # fmt: skip
+                message = {"role": "assistant", "content": entry["content"] or None}
+                messages.append(message | ({"tool_calls": calls} if calls else {}))
+            elif entry["role"] == "tool":
+                messages.append({"role": "tool", "tool_call_id": entry["call"].id,
+                                 "content": entry["content"]})  # fmt: skip
+            else:
+                messages.append({"role": "user", "content": entry["content"]})
+        body = {
+            "model": self.settings.llm_model,
+            "messages": messages,
+            "tools": [{"type": "function", "function": tool} for tool in tools],
+            "tool_choice": "required",  # every turn calls a tool; the last one calls `answer`
+            "temperature": 0,
+            "seed": 0,
+            "max_completion_tokens": max_tokens,
+        }
+        data, latency_ms = self._post(body)
+        choice = data["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise LLMError(f"The reply hit the {max_tokens:,}-token output limit.")
+        message = choice["message"]
+        calls = []
+        for n, call in enumerate(message.get("tool_calls") or []):
+            try:
+                arguments = json.loads(call["function"].get("arguments") or "{}")
+            except json.JSONDecodeError:
+                arguments = {"_unparsed": call["function"].get("arguments")}
+            calls.append(ToolCall(id=call.get("id") or f"call_{n}",
+                                  name=call["function"]["name"], arguments=arguments))  # fmt: skip
+        return Turn(message.get("content") or "", calls, self._usage(data, latency_ms))
+
+    def _post(self, body: dict) -> tuple[dict, float]:
+        """POST a chat completion, retrying rate limits and Groq's malformed-output errors."""
+        start = time.perf_counter()
+        for attempt in range(self.retries + 1):
+            try:
+                response = self.client.post("/chat/completions", json=body)
+            except httpx.HTTPError as exc:
+                raise LLMError(f"Can't reach {self.settings.llm_base_url}: {exc}") from exc
+            malformed = response.status_code == 400 and (
+                "json_validate_failed" in response.text or "tool_use_failed" in response.text
+            )
+            if not (response.status_code == 429 or malformed) or attempt == self.retries:
+                break
+            if response.status_code == 429:
+                time.sleep(min(float(response.headers.get("retry-after", 2)), 30))
+        latency_ms = (time.perf_counter() - start) * 1000
+        if response.status_code == 401:
+            raise LLMError("The hosted model rejected LLM_API_KEY.")
+        if response.status_code == 429:
+            raise LLMError("The hosted model's free rate limit is used up. Try again later.")
+        if response.status_code >= 400:
+            raise LLMError(f"Hosted model error {response.status_code}: {response.text[:300]}")
+        return response.json(), latency_ms
+
+    def _usage(self, data: dict, latency_ms: float) -> Usage:
         usage = data.get("usage") or {}
-        return reply, Usage(
+        return Usage(
             input_tokens=usage.get("prompt_tokens", 0),
             output_tokens=usage.get("completion_tokens", 0),
             latency_ms=latency_ms,
-            model=data.get("model", model),
+            model=data.get("model", self.settings.llm_model),
         )
 
 
@@ -229,3 +355,9 @@ class ClaudeClient:
             model=response.model,
         )
         return schema.model_validate_json(text), usage
+
+    def chat(self, system: str, transcript: list[dict], tools: list[dict]) -> Turn:
+        raise LLMError(
+            "The agent's tool calls are wired up for Ollama and OpenAI-compatible APIs only. "
+            "Set LLM_PROVIDER to ollama or openai to use it."
+        )

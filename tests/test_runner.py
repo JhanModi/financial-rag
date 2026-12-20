@@ -59,6 +59,24 @@ def test_summarize_separates_answerable_and_unanswerable():
     assert s["p50_latency_ms"] == 100
 
 
+def test_answers_from_the_facts_are_left_out_of_retrieval_metrics():
+    from_facts = row("table", correct=True) | {"route": "financial_data"}
+    s = summarize([*ROWS, from_facts], k=5)
+    assert s["hit_at_k"] == pytest.approx(2 / 3)  # unchanged: retrieval didn't answer it
+    assert s["evidence_recall"] == pytest.approx(0.5)
+    assert (s["answer_accuracy"], s["graded"]) == (pytest.approx(2 / 3), 3)  # but it's graded
+
+
+def test_evaluate_one_records_the_agents_route_and_steps():
+    answer = Answer("Inventories were $38,325 million.", unchecked_figures=[])
+    steps = [{"tool": "run_sql", "arguments": {"query": "SELECT 1"}, "result": {"rows": [[1]]}}]
+    result = PipelineResult("q", [], answer, 5.0, 900.0, route="financial_data", steps=steps)
+    r = evaluate_one(FakePipeline(result), QUESTION)
+    assert r["route"] == "financial_data"
+    assert (r["first_relevant_rank"], r["evidence_recall"]) == (None, None)
+    assert r["steps"] == steps and r["unchecked_figures"] == []
+
+
 def test_summarize_handles_types_with_only_errors():
     s = summarize([row("fact", error="boom")], k=5)
     assert s["errors"] == 1
@@ -227,3 +245,33 @@ def test_grade_run_rewrites_the_run_file_and_its_csv_row(tmp_path, monkeypatch, 
         ("old", "0.5", "2", "0.0"),
         ("other", "", "0", ""),
     ]
+
+
+def test_rerun_errors_runs_only_the_failed_questions(tmp_path, monkeypatch):
+    from filings_rag.evaluation.runner import rerun_errors
+
+    settings = get_settings(root=tmp_path)
+    settings.eval_path.parent.mkdir(parents=True)
+    evidence = [{"ticker": "NVDA", "fiscal_year": 2025, "quote": "Data Center"}]
+    record = {"id": "q1", "type": "fact", "question": "What grew?", "answer": "Data Center",
+              "evidence": evidence}  # fmt: skip
+    settings.eval_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    rows = [evaluate_one(FakePipeline(exc=RuntimeError("429 rate limited")), QUESTION)]
+    summary = summarize(rows, k=5)
+    run_path = write_run_file(
+        settings.results_dir / "runs", "20261218-120000", "agent", "dev", "",
+        settings.snapshot(), summary, summarize_by_type(rows, 5), rows,
+    )  # fmt: skip
+    csv_path = settings.results_dir / "experiments.csv"
+    append_experiment(csv_path, "20261218-120000", "agent", "dev", "", summary, settings.snapshot())
+    monkeypatch.setattr("filings_rag.agent.load_answerer", lambda s: FakePipeline(answered()))
+    monkeypatch.setattr("filings_rag.evaluation.runner.Judge", lambda s: FakeJudge(correct=True))
+
+    new = rerun_errors(settings, run_path)
+
+    assert (new["errors"], new["answer_accuracy"]) == (0, 1.0)
+    with csv_path.open(encoding="utf-8") as f:
+        [csv_row] = list(csv.DictReader(f))
+    assert (csv_row["errors"], csv_row["answer_accuracy"]) == ("0", "1.0")
+    with pytest.raises(SystemExit, match="differ"):
+        rerun_errors(get_settings(root=tmp_path, top_k=9), run_path)
