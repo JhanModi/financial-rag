@@ -232,3 +232,91 @@ def test_hosted_invalid_json_is_retried():
     replies = [httpx.Response(400, json={"error": {"code": "json_validate_failed"}}), completion()]
     reply, _ = hosted(lambda request: replies.pop(0)).structured("s", "u", Reply)
     assert reply.answer == "42"
+
+
+# Tool calls (the agent)
+
+QUERY = {"type": "object", "properties": {"query": {"type": "string"}}}
+TOOLS = [{"name": "run_sql", "description": "Run SQL.", "parameters": QUERY}]
+
+
+def tool_transcript():
+    from filings_rag.llm import ToolCall
+
+    sql = ToolCall("call_1", "run_sql", {"query": "SELECT 1"})
+    return [
+        {"role": "user", "content": "Question?"},
+        {"role": "assistant", "content": "", "calls": [sql]},
+        {"role": "tool", "call": sql, "content": '{"rows": [[1]]}'},
+    ]
+
+
+def tool_completion(calls, content=None):
+    import httpx
+
+    message = {"role": "assistant", "content": content, "tool_calls": calls}
+    body = {"model": "openai/gpt-oss-20b", "choices": [{"message": message, "finish_reason":
+            "tool_calls"}], "usage": {"prompt_tokens": 300, "completion_tokens": 20}}  # fmt: skip
+    return httpx.Response(200, json=body)
+
+
+def test_hosted_tool_calls_round_trip():
+    import json
+
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        call = {"id": "call_2", "type": "function",
+                "function": {"name": "run_sql", "arguments": '{"query": "SELECT 2"}'}}  # fmt: skip
+        return tool_completion([call])
+
+    turn = hosted(handler).chat("Use tools.", tool_transcript(), TOOLS)
+    [call] = turn.calls
+    assert (call.id, call.name, call.arguments) == ("call_2", "run_sql", {"query": "SELECT 2"})
+    assert (turn.usage.input_tokens, turn.usage.output_tokens) == (300, 20)
+    [body] = sent
+    assert body["tools"] == [{"type": "function", "function": TOOLS[0]}]
+    assert body["tool_choice"] == "required"
+    system, user, assistant, tool = body["messages"]
+    assert system == {"role": "system", "content": "Use tools."}
+    assert assistant["tool_calls"][0]["function"] == {
+        "name": "run_sql",
+        "arguments": '{"query": "SELECT 1"}',
+    }
+    assert tool == {"role": "tool", "tool_call_id": "call_1", "content": '{"rows": [[1]]}'}
+
+
+def test_hosted_tool_call_failures_are_retried_and_bad_arguments_kept():
+    import httpx
+
+    bad = {"id": "c", "type": "function", "function": {"name": "run_sql", "arguments": "{oops"}}
+    replies = [httpx.Response(400, json={"error": {"code": "tool_use_failed"}}),
+               tool_completion([bad])]  # fmt: skip
+    turn = hosted(lambda request: replies.pop(0)).chat("s", tool_transcript(), TOOLS)
+    assert turn.calls[0].arguments == {"_unparsed": "{oops"}
+
+
+def test_ollama_tool_calls_round_trip(monkeypatch):
+    function = SimpleNamespace(name="run_sql", arguments={"query": "SELECT 2"})
+    response = SimpleNamespace(
+        message=SimpleNamespace(content="", tool_calls=[SimpleNamespace(function=function)]),
+        done_reason="stop",
+        prompt_eval_count=300,
+        eval_count=20,
+    )
+    client, chat = ollama_client(monkeypatch, response)
+    turn = client.chat("Use tools.", tool_transcript(), TOOLS)
+    assert [(c.name, c.arguments) for c in turn.calls] == [("run_sql", {"query": "SELECT 2"})]
+    sent = chat.kwargs
+    assert sent["tools"] == [{"type": "function", "function": TOOLS[0]}]
+    _, _, assistant, tool = sent["messages"]
+    sent_call = {"function": {"name": "run_sql", "arguments": {"query": "SELECT 1"}}}
+    assert assistant["tool_calls"] == [sent_call]
+    assert tool == {"role": "tool", "content": '{"rows": [[1]]}', "tool_name": "run_sql"}
+
+
+def test_claude_says_the_agent_needs_another_provider(monkeypatch):
+    client, _ = claude_client(monkeypatch, claude_response())
+    with pytest.raises(LLMError, match="ollama or openai"):
+        client.chat("s", [], TOOLS)

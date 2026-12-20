@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -23,16 +24,27 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("download", help="download 10-K filings from SEC EDGAR into data/raw")
     commands.add_parser("build-index", help="parse, chunk and index the downloaded filings")
+    commands.add_parser(
+        "build-facts", help="read the XBRL figures in the downloaded filings into data/facts"
+    )
 
     search = commands.add_parser(
         "search", parents=[common], help="show the chunks retrieval finds for a question"
     )
     search.add_argument("question")
 
-    ask = commands.add_parser("ask", parents=[common], help="answer one question")
+    agent = argparse.ArgumentParser(add_help=False)
+    agent.add_argument(
+        "--agent",
+        action="store_true",
+        help="route first: figures to SQL over the XBRL facts, the rest to RAG",
+    )
+    ask = commands.add_parser("ask", parents=[common, agent], help="answer one question")
     ask.add_argument("question")
 
-    evaluate = commands.add_parser("eval", parents=[common], help="run the eval set, log results")
+    evaluate = commands.add_parser(
+        "eval", parents=[common, agent], help="run the eval set, log results"
+    )
     evaluate.add_argument("--name", required=True, help="short run name, e.g. baseline")
     evaluate.add_argument("--notes", default="", help="what changed since the last run")
     evaluate.add_argument("--split", choices=SPLITS, default="dev")
@@ -58,12 +70,19 @@ def main(argv: list[str] | None = None) -> int:
     grade = commands.add_parser("grade", help="grade an earlier run's answers with the judge")
     grade.add_argument("run_file", type=Path, help="a run file in results/runs/")
 
+    rerun = commands.add_parser(
+        "rerun-errors", parents=[agent], help="run an earlier run's failed questions again"
+    )
+    rerun.add_argument("run_file", type=Path, help="a run file in results/runs/")
+
     args = parser.parse_args(argv)
     for name in ("question", "phrase"):
         text = getattr(args, name, None)
         if text is not None and not text.strip():
             parser.error(f"the {name} is empty")
     overrides = {"top_k": args.top_k} if getattr(args, "top_k", None) else {}
+    if getattr(args, "agent", False):
+        overrides["answerer"] = "agent"
     settings = get_settings(**overrides)
     try:
         _dispatch(args, settings)
@@ -91,6 +110,11 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> None:
         from filings_rag.ingest.build import build
 
         build(settings)
+    elif args.command == "build-facts":
+        from filings_rag.indexing import load_embedder
+        from filings_rag.xbrl import build_facts
+
+        build_facts(settings, embedder=load_embedder(settings))
     elif args.command == "search":
         _search(settings, args.question)
     elif args.command == "ask":
@@ -120,6 +144,12 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> None:
         if not args.run_file.exists():
             raise SystemExit(f"No run file at {args.run_file}.")
         grade_run(settings, args.run_file)
+    elif args.command == "rerun-errors":
+        from filings_rag.evaluation.runner import rerun_errors
+
+        if not args.run_file.exists():
+            raise SystemExit(f"No run file at {args.run_file}.")
+        rerun_errors(settings, args.run_file)
 
 
 def _find(settings: Settings, phrase: str, ticker: str | None, year: int | None) -> None:
@@ -168,11 +198,22 @@ def _search(settings: Settings, question: str) -> None:
 
 
 def _ask(settings: Settings, question: str) -> None:
-    from filings_rag.pipeline import RagPipeline
+    from filings_rag.agent import load_answerer
 
-    result = RagPipeline(settings).run(question)
+    result = load_answerer(settings).run(question)
     answer = result.answer
+    if result.route != "rag":
+        print(f"route: {result.route}")
+        for step in result.steps:
+            if step["tool"] == "run_sql":
+                print(f"  SQL: {' '.join(str(step['arguments'].get('query', '')).split())}")
+                print(f"    -> {json.dumps(step['result'])[:300]}")
+            elif step["tool"] != "answer":
+                print(f"  {step['tool']}: {json.dumps(step['arguments'])}")
+        print()
     print(f"(refused) {answer.text}" if answer.refused else answer.text)
+    if answer.unchecked_figures:
+        print(f"  (figures no query returned: {', '.join(answer.unchecked_figures)})")
 
     by_id = {retrieved.chunk.id: retrieved.chunk for retrieved in result.retrieved}
     if answer.cited_chunk_ids:

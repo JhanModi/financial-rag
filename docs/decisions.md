@@ -713,3 +713,89 @@ words, or change the decision and say why.
   each graph variant gained at most one question.
 - **What it points to:** give each chunk its table or section title (in the text the reranker
   reads), so a split table's later rows still say what they are.
+
+### Tool-using agent: SQL over the filings' XBRL figures for numbers, RAG for text (2026-12-18)
+- **Problem:** tables (46% by hand on dev) and comparisons (40%) were the weak spots, and every
+  one of the 13 misses had its figure in a table the reranker didn't put in the top 5. The
+  answer model also did the arithmetic, with nothing checking it.
+- **Options:** keep tuning ranking (a bigger pool, table titles in chunks); EDGAR's
+  companyfacts API; or parse the inline XBRL in the filings already downloaded.
+- **Choice:** parse the inline XBRL (`xbrl.py`). companyfacts drops dimensional facts, so it
+  has no AWS, Google Cloud or NVIDIA Data Center revenue; the filings' own tags do. Each fact
+  keeps its period, segment members and the row label from its table, and is mapped to a
+  fiscal year by counting back from the filing's report date. A figure reported in several
+  filings keeps its first report. The result is a SQLite view, `financials`, in USD millions.
+  An agent (`agent.py`) gets four tools: `find_metrics` (search the metric names), `run_sql`,
+  `search_filings` (the RAG pipeline, unchanged) and `answer`. The first tool call is the
+  routing decision, so there is no separate router call. A refusal, or more than 6 turns, on
+  the SQL side falls back to RAG.
+- **Arithmetic in code:** every figure in a SQL-based answer must appear in a query result, in
+  dollars, thousands, millions or billions, or times 100 for a percentage. If not, the answer
+  goes back once with "compute it in SQL", and a second miss is accepted but flagged.
+- **SQL guard:** read-only connection, an authorizer that allows only SELECT and reads, one
+  statement, a 2-second limit and 30 rows.
+- **Evidence (dev, 32 answerable, by hand):**
+
+  | | RAG, qwen3.5:4b | Agent, qwen3.5:4b | RAG, gpt-oss-20b | Agent, gpt-oss-20b |
+  |---|---|---|---|---|
+  | All | 59% | 88% | 59% | 100% |
+  | Table (13) | 46% | 92% | 46% | 100% |
+  | Comparison (10) | 40% | 80% | 40% | 100% |
+  | Fact (9) | 100% | 89% | 100% | 100% |
+  | False refusals | 25% | 0% | 38% | 0% |
+
+  Runs 20261212-233056, 20261218-033605, 20261213-003836 and 20261218-035515. Correct refusals
+  are unchanged (89% and 100%).
+- **What the check caught:** 8 answers sent back for a difference worked out in the model's
+  head. One was wrong (qwen3.5:4b: $2,078 million instead of $2,062 million); the rest were
+  right and got recomputed in SQL anyway.
+- **What it doesn't catch:** qwen3.5:4b's 4 misses all passed it. It selected R&D for two
+  companies without the ticker column and swapped them, read the FY2022 row as FY2024, used
+  `ORDER BY fiscal_year DESC LIMIT 1` for a 2024 question, and counted "All Other" as a
+  Google segment. The check proves a figure came from a query, not that the query or its
+  reading was right. A rule to always select ticker and fiscal_year would likely fix two of
+  these; not added, so both agent runs use the same code.
+- **Caveats:** the dev set was used while building: I checked that the facts database holds
+  its 20 table and comparison figures, and tried three of its questions with qwen3.5:4b while
+  fixing units (values in millions) and loops (a repeated identical call is refused). 32 of 32
+  has a 95% interval of 89% to 100%. The holdout hasn't been scored with the agent.
+- **Trade-offs:** about 2.4 model calls a question instead of 1 and 1.5 times the input
+  tokens; the dev run used about 99 of Groq's 100 free requests a day, so the web app (50
+  questions a day) can't switch to it on the free plan as is. The facts database (4.9 MB) and
+  its metric-name vectors (4.6 MB) live in `data/facts`, built by `filings-rag build-facts`.
+- **Judge:** 48 new hand labels (170 in all). It agreed on every Groq answer and failed two
+  right qwen3.5:4b answers for extra detail.
+
+### Holdout scored once with the agent (2026-12-19)
+
+- **Result:** 15 of 17 answerable by hand (88%), 5 of 6 unanswerable refused, false refusals
+  6% (1 of 17). The judge (qwen3:8b) gave 82%; it failed one right answer for extra detail.
+  Run 20261219-220630_holdout-agent, gpt-oss-20b on Groq, one row retried after a 429.
+- **By type, against the RAG holdout (20261213-222801, same model):**
+
+  | | RAG | Agent |
+  |---|---|---|
+  | All (17) | 88% | 88% |
+  | Table (6) | 83% | 100% |
+  | Comparison (4) | 75% | 75% |
+  | Fact (7) | 100% | 86% |
+  | Correct refusals (6) | 100% | 83% |
+  | False refusals | 12% | 6% |
+
+- **Routes:** 12 to SQL, 6 to text search, 5 SQL-to-RAG fallbacks. The figure check sent back
+  2 answers, both differences worked out in the model's head and both right after recomputing.
+- **What each miss did:**
+  - Activision price: it queried `DebtInstrumentFaceAmount` for Activision and answered
+    $3,600 million (debt Microsoft assumed) instead of $75.4 billion. RAG had this right.
+  - R&D headcount (81,000 to 80,000): routed to text search, which didn't find it and refused.
+    RAG refused this one too.
+  - "What did NVIDIA pay to acquire AMD?" (unanswerable): it found
+    `PaymentsToAcquireBusinessesNetOfCashAcquired` ($1,007 million) and called it the price of
+    AMD. The figure check passed it, since the number is in a query result.
+- **How far to trust it:** 15 of 17 has a 95% interval (Clopper-Pearson) of 64% to 99%, so
+  the agent and RAG can't be told apart on the holdout. The agent's dev-set edge on tables and
+  comparisons shows up as one extra table answer; both misses on the SQL side were a real tag
+  read as the wrong thing, which the check can't catch.
+- **Not changed:** no code or prompt changes from these results. A rule to refuse when the
+  query result doesn't name the entity asked about would likely catch the AMD answer; not
+  added, since it would be tuned on the holdout.
